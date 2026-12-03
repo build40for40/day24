@@ -151,6 +151,7 @@ describe("the REST journey", () => {
     const backSquat = search.exercises.find((hit) => hit.exercise.slug === "back-squat");
     expect(backSquat?.warnings).toMatchObject([{ injury_id: injury.id, reason: "stresses_area" }]);
     expect(await (await api("/exercises/back-squat", { sub })).json()).toMatchObject({ exercise: { slug: "back-squat", source: "catalogue" }, warnings: [{ injury_id: injury.id }] });
+    expect(await (await api("/exercises/Back-Squat", { sub })).json()).toMatchObject({ exercise: { slug: "back-squat" } });
 
     const { workoutId } = await planToday(sub);
     const week = await (await api("/weeks/current", { sub })).json();

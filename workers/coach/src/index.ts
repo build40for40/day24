@@ -152,7 +152,7 @@ async function route(request: Request, path: string, userId: string, coach: Coac
   const exercise = path.match(/^\/exercises\/([^/]+)$/);
   if (exercise) {
     if (method !== "GET") return methodNotAllowed("GET");
-    const found = await coach.getExercise(decoded(exercise[1]));
+    const found = await coach.getExercise(decoded(exercise[1]).toLowerCase());
     return isCoachError(found) ? coachErrorResponse(found) : json(found);
   }
 

@@ -97,8 +97,11 @@ const FEEDBACK_IN_LINE = 200;
 
 const toProgram = (row: ProgramRow): Program => ({ ...row, status: row.status as ProgramStatus });
 
-export function activeProgram(sql: SqlStorage): Program | null {
-  const row = sql.exec<ProgramRow>(`SELECT ${PROGRAM_COLUMNS} FROM programs WHERE status = 'active'`).toArray()[0];
+/** The program running on that day, or failing that the next one due to start. */
+export function activeProgram(sql: SqlStorage, on: string): Program | null {
+  const row =
+    sql.exec<ProgramRow>(`SELECT ${PROGRAM_COLUMNS} FROM programs WHERE started_on <= ? AND (ended_on IS NULL OR ended_on >= ?) ORDER BY started_on DESC, rowid DESC LIMIT 1`, on, on).toArray()[0] ??
+    sql.exec<ProgramRow>(`SELECT ${PROGRAM_COLUMNS} FROM programs WHERE started_on > ? ORDER BY started_on, rowid LIMIT 1`, on).toArray()[0];
   return row ? toProgram(row) : null;
 }
 
@@ -264,7 +267,7 @@ function ensureWeek(sql: SqlStorage, weekStart: string, at: string): void {
   sql.exec(
     "INSERT INTO weeks (week_start, program_id, focus, created_at, updated_at) VALUES (?, ?, '', ?, ?) ON CONFLICT (week_start) DO NOTHING",
     weekStart,
-    activeProgram(sql)?.id ?? null,
+    activeProgram(sql, weekStart)?.id ?? null,
     at,
     at,
   );
@@ -273,11 +276,12 @@ function ensureWeek(sql: SqlStorage, weekStart: string, at: string): void {
 const sameTitle = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
 function programFor(sql: SqlStorage, input: PlanWeekInput, weekStart: string, at: string): string | CoachError {
-  const active = activeProgram(sql);
+  const active = activeProgram(sql, weekStart);
   const title = input.program_title?.trim();
   const keep = active && (!title || sameTitle(active.title, title)) ? active : null;
   if (keep) {
     if (input.program_goal !== undefined) sql.exec("UPDATE programs SET goal = ?, updated_at = ? WHERE id = ?", input.program_goal, at, keep.id);
+    if (keep.started_on > weekStart) sql.exec("UPDATE programs SET started_on = ?, updated_at = ? WHERE id = ?", weekStart, at, keep.id);
     return keep.id;
   }
   if (!title) return coachError("program_required", "There's no program yet. Send program_title, and program_goal, to start one.");
@@ -311,7 +315,7 @@ export function planWeek(sql: SqlStorage, input: PlanWeekInput, injuries: Injury
   if (outside) return coachError("date_outside_week", `${outside.date} isn't in the week of ${shortDay(weekStart)} (${weekStart} to ${dates[6]}).`);
   const unknown = unknownExercises(sql, input.workouts.flatMap((workout) => (workout.items ?? []).map((item) => item.exercise_slug)));
   if (unknown) return unknown;
-  if (!activeProgram(sql) && !input.program_title?.trim()) return coachError("program_required", "There's no program yet. Send program_title, and program_goal, to start one.");
+  if (!activeProgram(sql, weekStart) && !input.program_title?.trim()) return coachError("program_required", "There's no program yet. Send program_title, and program_goal, to start one.");
 
   const at = now.toISOString();
   const programId = programFor(sql, input, weekStart, at);
@@ -391,6 +395,9 @@ export function updateWorkout(sql: SqlStorage, input: UpdateWorkoutInput, injuri
     at,
     row.id,
   );
+  if (row.status === "skipped" && input.status === "planned") {
+    sql.exec("UPDATE workouts SET logged_at = NULL, reflect_after = NULL, reflected_at = NULL, reflection_error = NULL, reflection_attempts = 0, rpe = NULL, minutes = NULL, pain = NULL, feedback = '' WHERE id = ?", row.id);
+  }
   if (input.items) {
     deleteItems(sql, row.id);
     insertItems(sql, row.id, input.items);

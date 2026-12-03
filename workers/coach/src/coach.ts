@@ -109,6 +109,7 @@ export class UserCoach extends DurableObject<Env> {
   }
 
   getBrief(): string {
+    this.ctx.waitUntil(this.armAlarmIfIdle());
     return this.read((sql) => {
       const now = new Date();
       const today = londonDate(now);
@@ -241,6 +242,10 @@ export class UserCoach extends DurableObject<Env> {
 
   restoreVersion(id: number): string | null {
     return this.write((sql) => restoreVersion(sql, id, new Date().toISOString()));
+  }
+
+  private async armAlarmIfIdle(): Promise<void> {
+    if ((await this.ctx.storage.getAlarm()) === null) await this.setNextAlarm();
   }
 
   /** Sets the alarm for the next reflection, once its quiet time has passed. Without a key nothing would run it, so nothing is set. */

@@ -90,7 +90,7 @@ describe("planWeek", () => {
     await withSql((sql) => {
       const result = plan(sql);
       expect(result).toMatchObject({ replaced: 0, kept: 0, warnings: [] });
-      expect(activeProgram(sql)).toMatchObject({ title: "Fake comeback block", goal: "Fake goal: serve without a sore elbow", status: "active", started_on: "2026-11-30" });
+      expect(activeProgram(sql, "2026-12-03")).toMatchObject({ title: "Fake comeback block", goal: "Fake goal: serve without a sore elbow", status: "active", started_on: "2026-11-30" });
       const week = getWeek(sql, "2026-12-03")!;
       expect(week).toMatchObject({ week_start: "2026-11-30", week_end: "2026-12-06", focus: "Fake focus on legs" });
       expect(week.workouts.map((w) => [w.date, w.position, w.title, w.status, w.planned])).toEqual([
@@ -132,10 +132,20 @@ describe("planWeek", () => {
       expectError(planWeek(sql, { workouts: [] }, [], NOW), "program_required");
       const first = plan(sql, { ...WEEK, workouts: [] });
       plan(sql, { program_title: "  FAKE comeback BLOCK ", program_goal: "Fake new goal", workouts: [] });
-      expect(activeProgram(sql)).toMatchObject({ id: first.week.program!.id, goal: "Fake new goal" });
+      expect(activeProgram(sql, "2026-12-03")).toMatchObject({ id: first.week.program!.id, goal: "Fake new goal" });
       const next = plan(sql, { program_title: "Fake second block", week_start: "2026-12-07", workouts: [] });
       expect(next.week.program).toMatchObject({ title: "Fake second block", started_on: "2026-12-07", status: "active" });
       expect(getWeek(sql, "2026-11-30")!.program).toMatchObject({ id: first.week.program!.id, status: "ended", ended_on: "2026-12-06" });
+    });
+  });
+
+  it("keeps this week on its own program after next week is planned under a new one", async () => {
+    await withSql((sql) => {
+      const first = plan(sql, { ...WEEK, workouts: [] });
+      const next = plan(sql, { program_title: "Fake second block", week_start: "2026-12-07", workouts: [] });
+      expect(activeProgram(sql, "2026-12-03")!.id).toBe(first.week.program!.id);
+      expect(activeProgram(sql, "2026-12-07")!.id).toBe(next.week.program!.id);
+      expect(plan(sql, { workouts: [] }).week.program!.id).toBe(first.week.program!.id);
     });
   });
 
@@ -239,6 +249,16 @@ describe("updateWorkout", () => {
       const upper = titled(week, "Fake upper body");
       ok(logWorkout(sql, { workout_id: upper.id, date: "2026-12-03" }, NOW));
       expect(expectError(updateWorkout(sql, { workout_id: upper.id, title: "Fake" }, [], NOW), "workout_done").message).toBe("It's already logged. Use log_workout to correct it.");
+    });
+  });
+
+  it("forgets the log of a skipped workout when it's planned again", async () => {
+    await withSql((sql) => {
+      const legs = titled(plan(sql).week, "Fake lower body");
+      ok(logWorkout(sql, { workout_id: legs.id, status: "skipped", feedback: "Fake rain" }, NOW));
+      const { workout } = ok(updateWorkout(sql, { workout_id: legs.id, status: "planned" }, [], NOW));
+      expect(workout).toMatchObject({ status: "planned", logged_at: null, feedback: "" });
+      expect(sql.exec("SELECT reflect_after FROM workouts WHERE id = ?", legs.id).one().reflect_after).toBeNull();
     });
   });
 });
