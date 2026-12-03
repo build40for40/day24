@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { migrate, SCHEMA_VERSION } from "./schema";
 import { withSql } from "./testing";
 
-const TABLES = ["custom_exercises", "file_versions", "files", "injuries", "links", "programs", "schema_migrations", "set_logs", "settings", "weeks", "workout_items", "workouts"];
+const RECALL_INDEX = ["recall_index", ...["config", "content", "data", "docsize", "idx"].map((shadow) => `recall_index_${shadow}`)];
+const TABLES = ["custom_exercises", "file_versions", "files", "injuries", "links", "programs", ...RECALL_INDEX, "schema_migrations", "set_logs", "settings", "weeks", "workout_items", "workouts"];
 
 describe("migrate", () => {
   it("creates every table once, and reports the version it started from", async () => {

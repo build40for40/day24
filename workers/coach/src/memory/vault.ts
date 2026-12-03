@@ -1,4 +1,6 @@
 import { NOTE_KINDS, type NoteKind, type NoteSummary, type NoteVersion, type NoteView } from "../contract";
+import type { RecallDocument } from "./documents";
+import { indexDocument, syncDocument } from "./recall-fts";
 import { linkKind, parseWikilinks } from "./wikilinks";
 
 export const USER_MD = "USER.md";
@@ -49,6 +51,7 @@ export function writeFile(sql: SqlStorage, path: string, kind: NoteKind, frontma
     body,
     now,
   );
+  indexDocument(sql, noteDocument(path, body));
   sql.exec("INSERT INTO file_versions (path, operation, kind, frontmatter, body, actor, at) VALUES (?, ?, ?, ?, ?, ?, ?)", path, current ? "modified" : "created", kind, meta, body, actor, now);
   sql.exec("DELETE FROM file_versions WHERE path = ? AND id NOT IN (SELECT id FROM file_versions WHERE path = ? ORDER BY id DESC LIMIT ?)", path, path, MAX_VERSIONS_PER_NOTE);
 }
@@ -58,6 +61,7 @@ export function deleteFile(sql: SqlStorage, path: string, now: string, actor: st
   const current = fileRow(sql, path);
   if (!current) return;
   sql.exec("DELETE FROM files WHERE path = ?", path);
+  syncDocument(sql, "note", path, null);
   sql.exec("INSERT INTO file_versions (path, operation, kind, frontmatter, body, actor, at) VALUES (?, 'deleted', ?, ?, ?, ?, ?)", path, current.kind, current.frontmatter, current.body, actor, now);
 }
 
@@ -158,6 +162,12 @@ export function restoreVersion(sql: SqlStorage, id: number, now: string): string
   writeFile(sql, version.path, version.kind as NoteKind, JSON.parse(version.frontmatter), version.body, now, `restore:${id}`);
   rebuildLinks(sql);
   return version.path;
+}
+
+export const noteDocument = (path: string, body: string): RecallDocument => ({ source: "note", key: path, ref: path, text: body });
+
+export function noteDocuments(sql: SqlStorage): RecallDocument[] {
+  return sql.exec<FileRow>("SELECT path, body FROM files ORDER BY path").toArray().map((row) => noteDocument(row.path, row.body));
 }
 
 export function sessionNotePath(date: string, workoutId: string): string {

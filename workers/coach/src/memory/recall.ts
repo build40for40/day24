@@ -1,56 +1,52 @@
-import type { Injury, RecallHit, SearchableNote } from "../contract";
-import { listInjuries } from "./injuries";
+import type { RecallHit } from "../contract";
+import { deleteSetting, getSetting, saveSetting } from "../settings";
+import { allDocuments } from "./documents";
+import { ftsStrategy, replaceIndex } from "./recall-fts";
+import type { RecallStrategy } from "./recall-strategy";
+import { wordsStrategy } from "./recall-words";
 
 export const MAX_RECALL_HITS = 6;
 const MAX_HIT_CHARS = 1_000;
-const MAX_QUERY_WORDS = 8;
-const SOURCE_ORDER: RecallHit["source"][] = ["note", "injury", "workout"];
+const CUT = "[cut short]";
+/** The settings key for a person's own strategy. */
+export const RECALL_STRATEGY = "recall_strategy";
+export const DEFAULT_RECALL_STRATEGY = "fts";
 
-const words = (text: string) => [...new Set(text.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) ?? [])];
+export const RECALL_STRATEGIES: ReadonlyMap<string, RecallStrategy> = new Map([
+  ["fts", ftsStrategy],
+  ["words", wordsStrategy],
+]);
 
-function injuryText(injury: Injury): string {
-  const fields: [string, string][] = [
-    ["Areas", injury.areas.join(", ")],
-    ["Side", injury.side],
-    ["Status", injury.status],
-    ["Severity", injury.severity],
-    ["Started", injury.started_on ?? ""],
-    ["Healed", injury.healed_on ?? ""],
-    ["Cause", injury.cause],
-    ["Avoid patterns", injury.avoid_patterns.join(", ")],
-    ["Avoid exercises", injury.avoid_exercises.join(", ")],
-    ["Rehab", injury.rehab],
-    ["Notes", injury.notes],
-  ];
-  return fields.filter(([, value]) => value).map(([label, value]) => `${label}: ${value}`).join("\n");
+/** The person's own strategy, else the Worker's RECALL_STRATEGY, else fts. A name that isn't registered is skipped. */
+export function resolveRecallStrategy(sql: SqlStorage, configured?: string): string {
+  return [getSetting(sql, RECALL_STRATEGY), configured].find((name) => name && RECALL_STRATEGIES.has(name)) ?? DEFAULT_RECALL_STRATEGY;
 }
 
-const workoutRef = (path: string) => (path.startsWith("workout ") ? path : `workout ${path}`);
+/** Sets this person's strategy, or with null goes back to the Worker's. */
+export function setRecallStrategy(sql: SqlStorage, name: string | null): void {
+  if (name === null) deleteSetting(sql, RECALL_STRATEGY);
+  else saveSetting(sql, RECALL_STRATEGY, name);
+}
 
-function cut(text: string): string {
+export function rebuildRecallIndex(sql: SqlStorage): void {
+  replaceIndex(sql, allDocuments(sql));
+}
+
+/** Up to 1,000 characters around `at`, or from the start, marking each end that was cut. */
+export function cut(text: string, at = 0): string {
   const trimmed = text.trim();
-  return trimmed.length > MAX_HIT_CHARS ? `${trimmed.slice(0, MAX_HIT_CHARS)}\n[cut short]` : trimmed;
+  if (trimmed.length <= MAX_HIT_CHARS) return trimmed;
+  const match = Math.max(0, at - (text.length - text.trimStart().length));
+  const from = Math.min(Math.max(0, match - MAX_HIT_CHARS / 2), trimmed.length - MAX_HIT_CHARS);
+  const to = from + MAX_HIT_CHARS;
+  return [from > 0 && CUT, trimmed.slice(from, to), to < trimmed.length && CUT].filter(Boolean).join("\n");
 }
 
-/** The notes, injuries and workouts that mention the most words of the query, best first. Plain word matching: one person's memory is small. */
-export function recall(sql: SqlStorage, query: string, workouts: SearchableNote[]): RecallHit[] {
-  const wanted = words(query).slice(0, MAX_QUERY_WORDS);
-  if (!wanted.length) return [];
-  const notes = sql.exec<{ path: string; body: string }>("SELECT path, body FROM files ORDER BY path").toArray();
-  const candidates: RecallHit[] = [
-    ...notes.map((note): RecallHit => ({ source: "note", ref: note.path, text: note.body })),
-    ...listInjuries(sql).map((injury): RecallHit => ({ source: "injury", ref: `injury ${injury.id}: ${injury.title}`, text: injuryText(injury) })),
-    ...workouts.map((workout): RecallHit => ({ source: "workout", ref: workoutRef(workout.path), text: workout.body })),
-  ];
-  return candidates
-    .map((hit) => {
-      const haystack = `${hit.ref}\n${hit.text}`.toLowerCase();
-      return { hit, score: wanted.filter((word) => haystack.includes(word)).length };
-    })
-    .filter(({ score }) => score > 0)
-    .sort((a, b) => b.score - a.score || SOURCE_ORDER.indexOf(a.hit.source) - SOURCE_ORDER.indexOf(b.hit.source) || a.hit.ref.localeCompare(b.hit.ref))
-    .slice(0, MAX_RECALL_HITS)
-    .map(({ hit }) => ({ ...hit, text: cut(hit.text) }));
+/** The notes, injuries, programs, weeks and workouts that best match the query, best first, by the strategy this person resolves to. */
+export async function recall(sql: SqlStorage, query: string, configured?: string): Promise<RecallHit[]> {
+  const strategy = RECALL_STRATEGIES.get(resolveRecallStrategy(sql, configured))!;
+  const hits = await strategy.search(sql, query, MAX_RECALL_HITS);
+  return hits.slice(0, MAX_RECALL_HITS).map(({ source, ref, text, at }) => ({ source, ref, text: cut(text, at) }));
 }
 
 export function renderRecall(hits: RecallHit[]): string {

@@ -3,7 +3,7 @@ import { env } from "cloudflare:workers";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { UserCoach } from "./coach";
 import { isCoachError } from "./contract";
-import { SCHEMA_VERSION } from "./schema";
+import { migrate, SCHEMA_VERSION } from "./schema";
 import { callMcp, coachFor, fakeReflection, fakeUser, jsonReply, mockClaude, mockWorkos, signInToMcp } from "./testing";
 
 const inCoach = <T>(sub: string, fn: (coach: UserCoach, sql: SqlStorage) => T | Promise<T>) => runInDurableObject(coachFor(sub), (coach: UserCoach, state) => fn(coach, state.storage.sql));
@@ -57,6 +57,33 @@ describe("UserCoach", () => {
     await coachFor(sub).wipe();
     expect(await inCoach(sub, (_, sql) => tableCount(sql))).toBe(0);
     expect(await inCoach(sub, (coach, sql) => (coach.init(), settings(sql)))).toEqual([]);
+  });
+
+  it("backfills the recall index when it opens a database from before it", async () => {
+    const sub = fakeUser();
+    const T = "2026-11-20T10:00:00.000Z";
+    await inCoach(sub, (_, sql) => {
+      migrate(sql, T, 1);
+      sql.exec("INSERT INTO files (path, kind, body, updated_at) VALUES ('USER.md', 'user', 'Fake Alice plays fake padel.', ?)", T);
+      sql.exec("INSERT INTO injuries (id, title, areas, cause, created_at, updated_at) VALUES ('in_fake000001', 'Fake sore wrist', '[\"wrist\"]', 'Fake padel smashes', ?, ?)", T, T);
+      sql.exec("INSERT INTO programs (id, title, goal, status, started_on, created_at, updated_at) VALUES ('pg_fake000001', 'Fake padel block', 'Fake smash power', 'active', '2026-11-16', ?, ?)", T, T);
+      sql.exec("INSERT INTO weeks (week_start, program_id, focus, created_at, updated_at) VALUES ('2026-11-16', 'pg_fake000001', 'Fake padel footwork', ?, ?)", T, T);
+      sql.exec("INSERT INTO workouts (id, week_start, date, kind, title, status, feedback, created_at, updated_at) VALUES ('wk_fake000001', '2026-11-16', '2026-11-18', 'other', 'Fake padel', 'done', 'Fake smashes landed', ?, ?)", T, T);
+      sql.exec("INSERT INTO set_logs (id, workout_id, exercise_slug, set_number, reps, note, logged_at) VALUES ('st_fake000001', 'wk_fake000001', 'back-squat', 1, 5, 'Fake padel legs', ?)", T);
+    });
+    const hits = await coachFor(sub).recall("padel");
+    expect(hits.map((hit) => hit.source).sort()).toEqual(["injury", "note", "program", "week", "workout"]);
+    expect(await inCoach(sub, (_, sql) => sql.exec<{ version: number }>("SELECT MAX(version) AS version FROM schema_migrations").one().version)).toBe(SCHEMA_VERSION);
+  });
+
+  it("swaps a person's recall strategy at once, and back to the Worker's", async () => {
+    const coach = coachFor(fakeUser());
+    await coach.remember("Fake squats felt heavy");
+    expect(await coach.recall("squatting")).toHaveLength(1);
+    await coach.setRecallStrategy("words");
+    expect(await coach.recall("squatting")).toEqual([]);
+    await coach.setRecallStrategy(null);
+    expect(await coach.recall("squatting")).toHaveLength(1);
   });
 });
 

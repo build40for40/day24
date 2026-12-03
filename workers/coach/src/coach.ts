@@ -39,10 +39,10 @@ import {
 import { buildBrief } from "./memory/brief";
 import { listInjuries, logInjury, updateInjury } from "./memory/injuries";
 import { getProfile, remember, saveProfile, seedUserMd, updateAbout } from "./memory/profile";
-import { recall } from "./memory/recall";
+import { rebuildRecallIndex, recall, setRecallStrategy } from "./memory/recall";
 import { getNote, listNotes, restoreVersion, versionsOf } from "./memory/vault";
 import { dueReflections, errorCode, nextReflectionAt, reflectDue } from "./reflection";
-import { migrate } from "./schema";
+import { migrate, RECALL_INDEX_VERSION } from "./schema";
 import { londonDate, weekStartOf } from "./time";
 import * as training from "./training";
 
@@ -77,12 +77,14 @@ export class UserCoach extends DurableObject<Env> {
     return this.ctx.storage.sql;
   }
 
-  /** Migrates the database the first time this instance is used, and gives a new person an empty USER.md. Safe to call from every method. */
+  /** Migrates the database the first time this instance is used, gives a new person an empty USER.md and backfills a new recall index. Safe to call from every method. */
   init(): void {
     if (this.ready) return;
     this.ctx.storage.transactionSync(() => {
       const now = new Date().toISOString();
-      if (migrate(this.sql, now) === 0) seedUserMd(this.sql, now);
+      const from = migrate(this.sql, now);
+      if (from === 0) seedUserMd(this.sql, now);
+      else if (from < RECALL_INDEX_VERSION) rebuildRecallIndex(this.sql);
     });
     this.ready = true;
   }
@@ -150,8 +152,13 @@ export class UserCoach extends DurableObject<Env> {
     return this.write((sql) => remember(sql, fact, new Date()));
   }
 
-  recall(query: string): RecallHit[] {
-    return this.read((sql) => recall(sql, query, training.searchableWorkouts(sql)));
+  recall(query: string): Promise<RecallHit[]> {
+    return this.read((sql) => recall(sql, query, this.env.RECALL_STRATEGY));
+  }
+
+  /** Picks this person's recall strategy by name, or with null goes back to the Worker's RECALL_STRATEGY. */
+  setRecallStrategy(name: string | null): void {
+    this.write((sql) => setRecallStrategy(sql, name));
   }
 
   searchExercises(query: ExerciseQuery): ExerciseHit[] {
