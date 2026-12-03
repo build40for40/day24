@@ -81,7 +81,7 @@ describe("the coach's wording", () => {
   });
 
   it("covers onboarding, injuries, one-week planning, short replies and logging in the guide", () => {
-    for (const phrase of ["never a beginner", "execute", "show_workout", "coach.saveProfile", "coach.logInjury", "coach.planWeek", "one week at a time", "rehab", "coach.logSet", "coach.logWorkout", "coach.remember", "Keep it short", "physio"]) {
+    for (const phrase of ["never a beginner", "execute", "show_workout", "felt really good", "coach.saveProfile", "coach.logInjury", "coach.planWeek", "one week at a time", "rehab", "coach.logSet", "coach.logWorkout", "coach.remember", "Keep it short", "physio"]) {
       expect(OPEN_COACH_GUIDE).toContain(phrase);
     }
     expect(OPEN_COACH_GUIDE).toContain("Who would you like to train like if you could have anyone in their prime?");
