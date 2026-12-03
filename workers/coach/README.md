@@ -94,7 +94,7 @@ Pushes to `main` deploy it from `.github/workflows/ci.yml`, sending the `ANTHROP
 
 ## Connect it
 
-The MCP URL is `https://encorexl.build40for40.com/mcp`. Sign in with your 40 for 40 WorkOS account when asked.
+The MCP URL is `https://encorexl.build40for40.com/mcp`. Sign in with your 40 for 40 WorkOS account when asked. The install page at https://build40for40.com/encorexl/ (and the MCP host's root, in a browser) has the same steps.
 
 ### Claude
 
