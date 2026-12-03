@@ -13,7 +13,7 @@ Shared 40 for 40 context, services and rules live in `../AGENTS.md`.
 A pnpm workspace, so the day can add artifacts without restructuring.
 
 - `apps/landing`: the landing page. Plain HTML in `public/day24/`, served as static assets by a Cloudflare Worker named `day24`. The folder is named after the URL path so the files match it.
-- `workers/coach`: the `day24-coach` Worker (`@day24/coach`). OAuth and the MCP server for ChatGPT and Claude, a REST API, and one `UserCoach` Durable Object per person. See `workers/coach/README.md`.
+- `workers/coach`: the `day24-coach` Worker (`@day24/coach`). OAuth and the MCP server for ChatGPT and Claude, a REST API, and one `UserCoach` Durable Object per person, plus the install page in `landing/`. See `workers/coach/README.md`.
 - `instructions`: `@day24/instructions`, every tool name, description and the guide `open_coach` returns, plus the custom-instruction lines.
 - `plugin/skills/coach`: the Claude skill, generated from `instructions` with `pnpm --filter @day24/instructions skill`.
 - `docs`: `plan.md` (the shape and the decisions) and `spec.md` (the contract).
@@ -85,7 +85,7 @@ Details and reasons are in `docs/plan.md`.
 
 - **MCP stack:** `createMcpHandler` from `agents`, `@modelcontextprotocol/server` and `@cloudflare/workers-oauth-provider`, pinned to Dumpling's versions.
 - **Sign-in:** the shared WorkOS AuthKit app, with the token carrying the WorkOS user id.
-- **Hosts:** MCP at `https://encorexl.build40for40.com/mcp`, REST API at `build40for40.com/day24/api`, landing page at `/day24/`.
+- **Hosts:** MCP at `https://encorexl.build40for40.com/mcp`, REST API at `build40for40.com/day24/api`, Day 24 landing page at `/day24/`, and the install page from `workers/coach/landing` at the MCP host's root and `build40for40.com/encorexl/`.
 - **Database:** one `UserCoach` Durable Object per person with its own SQLite, named by WorkOS user id.
 - **Exercise catalogue:** curated JSON bundled with the Worker, plus a per-person `custom_exercises` table.
 - **Memory:** tools with narrow fields, never free-form writes. Structured tables for what code reasons about (injuries, plans, logs), a markdown vault with versions for what the coach learns (`USER.md`, `MEMORY.md`, session notes).

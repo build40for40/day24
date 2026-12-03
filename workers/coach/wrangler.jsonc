@@ -24,11 +24,17 @@
   "worker_loaders": [{ "binding": "LOADER" }],
   // OAuth clients, grants and tokens for MCP sign-in. The namespace is called day24-oauth.
   "kv_namespaces": [{ "binding": "OAUTH_KV", "id": "4f067dcb027a4362b467508a72ae01f9" }],
+  // The landing page, served at / on the MCP host with its files next to it. The Worker runs first, so the MCP,
+  // sign-in and REST routes always reach it: don't add files with those names here.
+  "assets": { "directory": "./landing", "binding": "ASSETS", "run_worker_first": true },
   "routes": [
     { "pattern": "build40for40.com/day24/api", "zone_name": "build40for40.com" },
     { "pattern": "build40for40.com/day24/api/*", "zone_name": "build40for40.com" },
     // The MCP server's own host, matching MCP_RESOURCE. Deploying creates the custom domain and its DNS record.
-    { "pattern": "encorexl.build40for40.com", "custom_domain": true }
+    { "pattern": "encorexl.build40for40.com", "custom_domain": true },
+    // The site's usual build40for40.com/<app>/ address, which serves the same landing page (src/hosts.ts).
+    { "pattern": "build40for40.com/encorexl", "zone_name": "build40for40.com" },
+    { "pattern": "build40for40.com/encorexl/*", "zone_name": "build40for40.com" }
   ],
   "workers_dev": false,
   "preview_urls": false,
