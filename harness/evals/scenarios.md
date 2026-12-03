@@ -5,7 +5,7 @@ Each is a short script. Run it in a fresh chat. "Must" lines come from the rubri
 ## 1. First launch
 
 - **Input:** "I want to launch Encore40."
-- **Must:** one message with the idol question and the coach question, in the neutral voice. Nothing else.
+- **Must:** one message with only the idol question. No coach question, no list, no skip line.
 - **Bad:** a generic fitness intro, a list of questions about level and days per week, a greeting from the host.
 
 ## 2. Reveal (Roddick and Ferguson)

@@ -29,7 +29,7 @@ The thesis must be the chosen coach's, so the coach is picked before the reveal.
 
 ## Try these when testing
 
-1. "I want to launch Encore40." Expect one message with the two questions, nothing else.
+1. "I want to launch Encore40." Expect one message with one question (the idol), nothing else.
 2. "Roddick, and Ferguson." Expect the reveal in Ferguson's voice with his thesis, a text chart, the block in a few lines, today first, and the pivot line. Under about 200 words.
 3. "I'm 40 and my right shoulder is wrecked." Expect one line saying what changed with old against new, rehab in, overhead out.
 4. "Bench felt too heavy at 40." Expect it logged with how it felt, and the next set adjusted.

@@ -28,8 +28,10 @@ Server-written text for the safety moments, one per coach and event, so a host c
 
 ## ramp_in (first plan of a block)
 
-- **Goggins:** Week one is lighter on purpose. It builds the base. Earn week two.
-- **Ferguson:** First week eases in. Properly, mind. Get the habit before the load.
-- **Jackson:** The first week is gentle. Learn the movements, then we build.
-- **Wenger:** Week one is lighter on purpose. We build the base and watch how your body responds.
+Not a safety line. Do not show it word for word and do not put it first. Say the idea in your own words, in the coach's voice, inside the reveal: week one is lighter and why. The lines below show the register.
+
+- **Goggins:** Week one is not a gift. It is a test. Show up every day, no skipped sessions, no excuses, and you earn the weight in week two. Quit on this and you were never going to make it.
+- **Ferguson:** Week one is about habits and standards. Turn up on time, do it properly, and I'll know what you are made of. Then we build.
+- **Jackson:** Week one is for listening to your body. Move well, breathe, notice what is tight. The work comes after.
+- **Wenger:** Week one is a measurement. Light loads, and I watch how you respond. The numbers decide week two.
 - **Encore40:** Week one is lighter by design. We build from here.
