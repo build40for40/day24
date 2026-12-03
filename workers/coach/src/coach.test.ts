@@ -162,6 +162,19 @@ describe("reflection on the alarm", () => {
     expect(next).toBeLessThan(before + 5 * 60_000);
   });
 
+  it("is set by the next open_coach when a workout was logged before there was a key", async () => {
+    const sub = fakeUser();
+    await runInDurableObject(coachFor(sub), async (coach: UserCoach, state) => {
+      const withKey = (coach as unknown as { env: Env }).env;
+      (coach as unknown as { env: Env }).env = { ...withKey, ANTHROPIC_API_KEY: undefined as unknown as string };
+      await coach.logWorkout({ kind: "gym", title: "Fake squat day", rpe: 7 });
+      expect(await state.storage.getAlarm()).toBeNull();
+      (coach as unknown as { env: Env }).env = withKey;
+      coach.getBrief();
+    });
+    await vi.waitFor(async () => expect(await alarmAt(sub)).not.toBeNull());
+  });
+
   it("without a key, makes no call and sets no alarm, and every tool still works", async () => {
     const sub = fakeUser();
     const claude = mockClaude(jsonReply(fakeReflection));
