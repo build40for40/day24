@@ -34,6 +34,7 @@ import {
   type UpdateWorkoutInput,
   type WeekView,
   type WorkoutResult,
+  type WorkoutScreen,
   type WorkoutView,
 } from "./contract";
 import { buildBrief } from "./memory/brief";
@@ -211,6 +212,24 @@ export class UserCoach extends DurableObject<Env> {
     });
   }
 
+  /** The workout screen for one day, today by default: its whole week, with what active injuries flag in the plan. */
+  getWorkoutScreen(date?: string): WorkoutScreen {
+    return this.read((sql) => {
+      const today = londonDate(new Date());
+      const day = date ?? today;
+      const monday = weekStartOf(day);
+      const injuries = this.injuries();
+      return {
+        today,
+        date: day,
+        week_start: monday,
+        week: training.getWeek(sql, monday),
+        injuries: injuries.map(({ id, title, status, areas, side }) => ({ id, title, status, areas, side })),
+        warnings: warningsFor(training.plannedExercises(sql, monday), injuries),
+      };
+    });
+  }
+
   getWorkout(id: string): WorkoutView | CoachError {
     return this.read((sql) => training.getWorkout(sql, id) ?? coachError("workout_not_found", `No workout ${id}.`));
   }
@@ -229,6 +248,12 @@ export class UserCoach extends DurableObject<Env> {
     const logged = this.write((sql) => training.logSet(sql, input, new Date()));
     if (!isCoachError(logged)) await this.setNextAlarm();
     return logged;
+  }
+
+  async deleteSet(setId: string): Promise<WorkoutView | CoachError> {
+    const workout = this.write((sql) => training.deleteSet(sql, setId, new Date()));
+    if (!isCoachError(workout)) await this.setNextAlarm();
+    return workout;
   }
 
   getHistory(query: HistoryQuery): History | CoachError {

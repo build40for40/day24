@@ -13,7 +13,8 @@ Shared 40 for 40 context, services and rules live in `../AGENTS.md`.
 A pnpm workspace, so the day can add artifacts without restructuring.
 
 - `apps/landing`: the landing page. Plain HTML in `public/day24/`, served as static assets by a Cloudflare Worker named `day24`. The folder is named after the URL path so the files match it.
-- `workers/coach`: the `day24-coach` Worker (`@day24/coach`). OAuth and the MCP server for ChatGPT and Claude, a REST API, and one `UserCoach` Durable Object per person. See `workers/coach/README.md`.
+- `workers/coach`: the `day24-coach` Worker (`@day24/coach`). OAuth and the MCP server for ChatGPT and Claude, a REST API, and one `UserCoach` Durable Object per person, plus the install page in `landing/`. See `workers/coach/README.md`.
+- `workers/coach/screen`: the workout screen, an MCP App that `show_workout` draws in the chat. Built into `src/mcp/screen-html.generated.ts` (gitignored) by `scripts/build-screen.mjs`.
 - `instructions`: `@day24/instructions`, every tool name, description and the guide `open_coach` returns, plus the custom-instruction lines.
 - `plugin/skills/coach`: the Claude skill, generated from `instructions` with `pnpm --filter @day24/instructions skill`.
 - `docs`: `plan.md` (the shape and the decisions) and `spec.md` (the contract).
@@ -85,7 +86,7 @@ Details and reasons are in `docs/plan.md`.
 
 - **MCP stack:** `createMcpHandler` from `agents`, `@modelcontextprotocol/server` and `@cloudflare/workers-oauth-provider`, pinned to Dumpling's versions.
 - **Sign-in:** the shared WorkOS AuthKit app, with the token carrying the WorkOS user id.
-- **Hosts:** MCP at `https://day24.build40for40.com/mcp`, REST API at `build40for40.com/day24/api`, landing page at `/day24/`.
+- **Hosts:** MCP at `https://encorexl.build40for40.com/mcp`, REST API at `build40for40.com/day24/api`, Day 24 landing page at `/day24/`, and the install page from `workers/coach/landing` at the MCP host's root and `build40for40.com/encorexl/`.
 - **Database:** one `UserCoach` Durable Object per person with its own SQLite, named by WorkOS user id.
 - **Exercise catalogue:** curated JSON bundled with the Worker, plus a per-person `custom_exercises` table.
 - **Memory:** tools with narrow fields, never free-form writes. Structured tables for what code reasons about (injuries, plans, logs), a markdown vault with versions for what the coach learns (`USER.md`, `MEMORY.md`, session notes).
@@ -93,5 +94,6 @@ Details and reasons are in `docs/plan.md`.
 - **One week at a time:** a program holds a goal and a run of weeks, but only the current week has workouts.
 - **Injury safety:** each injury lists patterns and exercises to avoid, and planning and exercise search return warnings against active injuries.
 - **Instructions:** one `instructions/` package holds every tool name, description and the guide, and the Claude skill is generated from it.
-- **Writes:** six read-only tools, and one `execute` tool that runs a model-written script against a typed `coach.*` API in a Dynamic Worker (the `LOADER` binding) with no network. It replaced the nine write tools.
-- **Not in this build:** nutrition, the voice client, video form feedback, a widget, importing a large open exercise dataset.
+- **Writes:** seven read-only tools, and one `execute` tool that runs a model-written script against a typed `coach.*` API in a Dynamic Worker (the `LOADER` binding) with no network. It replaced the nine write tools.
+- **Workout screen:** `show_workout` draws the week and the day's session as an MCP App in Claude and ChatGPT. Its taps go through `screen_*` tools only the screen can call, so the model's tool list stays as it was.
+- **Not in this build:** nutrition, the voice client, video form feedback, importing a large open exercise dataset.

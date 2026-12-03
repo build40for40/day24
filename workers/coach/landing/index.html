@@ -1,0 +1,127 @@
+<!doctype html>
+<!-- Links stay relative: the page is also served at build40for40.com/encorexl/. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Encore40</title>
+<meta name="description" content="A coach inside Claude or ChatGPT that plans your week, logs every session and remembers your injuries.">
+<meta name="theme-color" content="#0E1012">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230E1012'/%3E%3Ctext x='32' y='43' text-anchor='middle' font-family='Georgia,serif' font-size='30' fill='%23F3EFE7'%3EXL%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;1,500&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#0E1012;--graphite:#17191C;--slate:#23262B;--line:#343840;--bone:#F3EFE7;--stone:#B8B3A8;--ash:#8F8E89;--tango:#E5542B;--turquoise:#3FB8AF;--display:"Cormorant Garamond",Georgia,serif;--body:"Inter",system-ui,sans-serif;--mono:"IBM Plex Mono",ui-monospace,monospace;--pad:clamp(16px,5vw,64px)}
+*,*::before,*::after{box-sizing:border-box}
+html{background:var(--ink);color:var(--bone);font-family:var(--body);font-size:16px;line-height:1.6;-webkit-text-size-adjust:100%}
+body{margin:0;overflow-x:hidden}
+h1,h2,h3,p,ol{margin:0}
+a{color:inherit}
+a:focus-visible,button:focus-visible{outline:2px solid var(--bone);outline-offset:3px}
+.w{max-width:1120px;margin:0 auto;padding:0 var(--pad)}
+.label{font-size:12px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--ash)}
+
+.top{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-top:24px;padding-bottom:24px}
+.mark{font-family:var(--display);font-weight:500;font-size:28px;letter-spacing:.14em;text-decoration:none;white-space:nowrap}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 24px;border-radius:999px;background:var(--tango);color:var(--ink);font-size:14px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;text-decoration:none;white-space:nowrap}
+.btn:hover{background:#EE6A44}
+
+.hero{padding-top:clamp(48px,10vw,120px);padding-bottom:clamp(64px,10vw,120px)}
+.hero h1{font-family:var(--display);font-weight:500;font-size:clamp(44px,9vw,88px);line-height:1.02;letter-spacing:-.01em;max-width:11em;margin-top:20px}
+.hero h1 em{font-style:italic;color:var(--stone)}
+.lede{margin-top:28px;max-width:34em;font-size:18px;color:var(--stone)}
+
+.install{background:var(--graphite);padding-top:clamp(64px,9vw,112px);padding-bottom:clamp(64px,9vw,112px)}
+.install h2{font-family:var(--display);font-weight:500;font-size:clamp(36px,6vw,56px);line-height:1.08;margin-top:16px}
+.url{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:32px;padding:12px 12px 12px 20px;background:var(--slate);border-radius:16px;max-width:640px}
+.url code{flex:1 1 220px;min-width:0;font-family:var(--mono);font-size:16px;font-weight:500;overflow-wrap:anywhere}
+.copy{min-height:48px;padding:0 20px;border:1px solid var(--bone);border-radius:999px;background:transparent;color:var(--bone);font:600 14px/1 var(--body);letter-spacing:.08em;text-transform:uppercase;cursor:pointer}
+.copy.done{border-color:var(--turquoise);color:var(--turquoise)}
+.ways{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;margin-top:48px}
+.way{background:var(--slate);border-radius:16px;padding:clamp(24px,3vw,32px);scroll-margin-top:24px}
+.way h3{font-family:var(--display);font-weight:500;font-size:32px;line-height:1.1}
+.way ol{list-style:none;padding:0;margin-top:20px;counter-reset:st}
+.way li{position:relative;counter-increment:st;padding-left:36px;color:var(--stone)}
+.way li+li{margin-top:14px}
+.way li::before{content:counter(st);position:absolute;left:0;top:0;font-family:var(--mono);font-weight:500;color:var(--bone)}
+.way strong{color:var(--bone);font-weight:600}
+.way code{font-family:var(--mono);font-size:.9em;color:var(--bone);overflow-wrap:anywhere}
+.note{margin-top:32px;max-width:40em;color:var(--stone)}
+
+.foot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px 32px;padding-top:32px;padding-bottom:40px;font-size:14px;color:var(--ash)}
+.foot a{color:var(--bone);text-underline-offset:4px}
+
+@media (max-width:720px){
+.mark{font-size:24px}
+.btn{padding:0 18px}
+.ways{grid-template-columns:minmax(0,1fr)}
+.lede{font-size:17px}
+.copy{width:100%}
+}
+</style>
+</head>
+<body>
+<header class="w top">
+<a class="mark" href="./" aria-label="Encore40, home">ENCORE XL</a>
+<a class="btn" href="#install">Install</a>
+</header>
+
+<main>
+<section class="w hero">
+<p class="label">A coach for Claude and ChatGPT</p>
+<h1>Your knees have opinions. Your coach has a <em>plan.</em></h1>
+<p class="lede">Encore40 plans your week, logs every session and remembers your injuries, right inside the chat you already use. Pick whose prime you want. It’ll sort the rest.</p>
+</section>
+
+<section class="install" id="install" aria-labelledby="install-title">
+<div class="w">
+<p class="label">Install</p>
+<h2 id="install-title">Two minutes, then you’re training.</h2>
+<div class="url">
+<code id="mcp-url">https://encorexl.build40for40.com/mcp</code>
+<button class="copy" type="button" data-copy="mcp-url">Copy</button>
+</div>
+<div class="ways">
+<div class="way" id="claude">
+<h3>Claude</h3>
+<ol>
+<li>Settings, then Connectors, then <strong>Add custom connector</strong>.</li>
+<li>Name it Encore40 and paste <code>https://encorexl.build40for40.com/mcp</code></li>
+<li>Click Connect, then sign in or make an account.</li>
+<li>In a new chat, switch Encore40 on and say <strong>Coach me</strong>.</li>
+</ol>
+</div>
+<div class="way" id="chatgpt">
+<h3>ChatGPT</h3>
+<ol>
+<li>Settings, then Apps and Connectors, then Advanced, and turn on <strong>Developer mode</strong>.</li>
+<li>Create an app called Encore40 with the same address, choose OAuth, and sign in.</li>
+<li>In a new chat, pick Encore40 and say <strong>Coach me</strong>.</li>
+</ol>
+</div>
+</div>
+<p class="note">One account, one memory. Your week, your log and your dodgy shoulder follow you between Claude and ChatGPT.</p>
+</div>
+</section>
+</main>
+
+<footer class="w foot">
+<p>Built in a day, live on Twitch, as Day 24 of 40 for 40.</p>
+<a href="https://build40for40.com">build40for40.com</a>
+</footer>
+
+<script>
+document.querySelectorAll("[data-copy]").forEach((button) => {
+  button.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(document.getElementById(button.dataset.copy).textContent);
+      button.textContent = "Copied";
+      button.classList.add("done");
+      setTimeout(() => { button.textContent = "Copy"; button.classList.remove("done"); }, 2000);
+    } catch {}
+  });
+});
+</script>
+</body>
+</html>

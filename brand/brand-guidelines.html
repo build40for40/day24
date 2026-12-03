@@ -3,632 +3,521 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Encore40 brand guidelines v0.1</title>
+<title>Encore40 brand guidelines</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
 :root{--ink:#0E1012;--graphite:#17191C;--slate:#23262B;--line:#343840;--bone:#F3EFE7;--stone:#B8B3A8;--ash:#8F8E89;--tango:#E5542B;--turq:#3FB8AF;--teal:#14706E;
---serif:'Cormorant Garamond',Georgia,serif;--sans:'Inter',system-ui,sans-serif;--mono:'IBM Plex Mono',ui-monospace,monospace}
+--serif:'Cormorant Garamond',Georgia,serif;--sans:'Inter',system-ui,sans-serif;--mono:'IBM Plex Mono',ui-monospace,monospace;--gut:clamp(20px,5vw,72px)}
 *{box-sizing:border-box}
-html{background:#08090A}
-body{margin:0;font:400 15px/1.55 var(--sans);color:var(--bone);background:#08090A}
-a{color:var(--turq)}
-.deck{max-width:1440px;margin:0 auto;padding:24px 16px;display:grid;gap:24px}
+html{background:var(--ink);scroll-behavior:smooth}
+body{margin:0;font:400 16px/1.65 var(--sans);color:var(--bone);background:var(--ink);-webkit-font-smoothing:antialiased}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+a{color:inherit}
+:focus-visible{outline:2px solid var(--turq);outline-offset:4px}
 
-/* the page frame: left column rules, right column examples */
-.page{display:grid;grid-template-columns:minmax(300px,400px) 1fr;background:var(--graphite);border:1px solid var(--line);border-radius:6px;overflow:hidden;min-height:700px}
-.left{background:var(--ink);padding:48px 40px 32px;display:flex;flex-direction:column;border-right:1px solid var(--line)}
-.right{padding:48px 56px 32px;display:flex;flex-direction:column;gap:32px;min-width:0}
-.sec{font:400 11px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--ash);margin:0 0 20px}
-.left h1{font:500 56px/1 var(--serif);margin:0 0 24px;letter-spacing:-.01em}
-.left p{color:var(--stone);margin:0 0 20px}
-.rules{list-style:none;padding:0;margin:8px 0 0;display:grid;gap:14px;counter-reset:r}
-.rules li{counter-increment:r;display:grid;grid-template-columns:28px 1fr;color:var(--stone);font-size:14px}
-.rules li::before{content:counter(r,decimal-leading-zero);font:500 11px/1.9 var(--mono);color:var(--tango)}
-.rules b{color:var(--bone);font-weight:500}
-.foot{margin-top:auto;padding-top:32px;font:400 11px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--ash)}
-.lab{font:400 11px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--ash);margin:0 0 12px}
-.note{border-top:1px solid var(--line);padding-top:16px;color:var(--stone);font-size:14px;margin-top:auto}
+/* top bar */
+.top{position:sticky;top:0;z-index:10;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px var(--gut);background:rgba(14,16,18,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.word{font:500 20px var(--serif);letter-spacing:.22em;text-transform:uppercase;text-decoration:none}
+.word b{font-weight:500;color:var(--tango)}
+.top nav{display:flex;gap:28px}
+.top nav a{font:500 11px var(--sans);letter-spacing:.22em;text-transform:uppercase;color:var(--stone);text-decoration:none}
+.top nav a:hover{color:var(--bone)}
+.pill{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 30px;border-radius:999px;font:600 14px var(--sans);text-decoration:none;border:1px solid transparent;color:var(--ink);background:var(--tango);white-space:nowrap}
+.pill.sm{min-height:36px;padding:0 18px;font-size:11px;letter-spacing:.14em;text-transform:uppercase}
+.pill.s{background:transparent;color:var(--bone);border-color:var(--bone)}
+.pill.h{background:#F0764F}.pill.pr{background:#C2441F}.pill.d{background:var(--slate);color:var(--ash)}.pill.f{outline:2px solid var(--turq);outline-offset:3px}
 
-/* swatches */
-.row{display:grid;gap:16px}
-.c4{grid-template-columns:repeat(4,minmax(0,1fr))}
-.c3{grid-template-columns:repeat(3,minmax(0,1fr))}
-.c2{grid-template-columns:repeat(2,minmax(0,1fr))}
-.sw i{display:block;height:92px;border-radius:2px;border:1px solid var(--line)}
-.sw.tall i{height:132px}
-.sw b{display:block;font:500 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;margin-top:10px}
-.sw span{display:block;font:400 11px var(--mono);letter-spacing:.06em;color:var(--ash);text-transform:uppercase}
-.sw em{display:block;font-style:normal;font-size:12.5px;color:var(--stone);margin-top:4px;line-height:1.4}
-.pair{display:flex;height:132px;border:1px solid var(--line)}
-.pair i{display:block}
+/* generic */
+section{padding:clamp(72px,11vw,160px) var(--gut);border-bottom:1px solid var(--line)}
+section.alt{background:var(--graphite)}
+.wrap{max-width:1280px;margin:0 auto}
+.eyebrow{font:500 11px var(--sans);letter-spacing:.26em;text-transform:uppercase;color:var(--stone);display:flex;gap:16px;align-items:center;margin:0 0 28px}
+.eyebrow i{font:500 13px var(--serif);font-style:normal;letter-spacing:.2em;color:var(--tango)}
+.eyebrow::after{content:"";flex:0 0 64px;height:1px;background:var(--line)}
+h2{font:500 clamp(48px,8vw,120px)/.98 var(--serif);letter-spacing:-.015em;margin:0 0 28px;max-width:14ch}
+h2 em{font-style:italic;font-weight:400;color:var(--stone)}
+.lede{font:400 clamp(18px,2vw,22px)/1.55 var(--sans);color:var(--stone);max-width:640px;margin:0 0 56px}
+h3{font:500 11px var(--sans);letter-spacing:.24em;text-transform:uppercase;color:var(--stone);margin:72px 0 24px;padding-top:24px;border-top:1px solid var(--line)}
+h3:first-of-type{margin-top:0}
+.grid{display:grid;gap:clamp(16px,2.5vw,32px)}
+.g2{grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))}
+.g3{grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))}
+.g4{grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr))}
+.g5{grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr))}
+.small{font-size:13px;color:var(--ash)}
+.mono{font-family:var(--mono)}
+.k{font:500 11px var(--sans);letter-spacing:.2em;text-transform:uppercase;color:var(--tango)}
+.bad{color:var(--tango)}.ok{color:var(--turq)}
+ul.never{list-style:none;padding:0;margin:0;display:grid;gap:10px;color:var(--stone)}
+ul.never li{display:grid;grid-template-columns:24px 1fr}
+ul.never li::before{content:"×";font:500 18px/1.4 var(--mono);color:var(--tango)}
+.rule{border-top:1px solid var(--line);padding-top:20px}
+.rule b{display:block;font:500 28px/1.15 var(--serif);margin:6px 0 8px}
+.rule p{margin:0;color:var(--stone);font-size:15px}
 
-/* bars */
-.bar{display:flex;height:64px;border:1px solid var(--line)}
-.bar div{display:flex;align-items:flex-end;padding:8px 10px;font:500 11px var(--mono);letter-spacing:.08em;text-transform:uppercase}
-.tbl{width:100%;border-collapse:collapse;font-size:13px}
-.tbl th{font:400 11px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--ash);text-align:left;padding:8px 8px 8px 0;border-bottom:1px solid var(--line)}
-.tbl td{padding:9px 8px 9px 0;border-bottom:1px solid var(--line);color:var(--stone)}
-.tbl td.m{font-family:var(--mono);color:var(--bone)}
-.ok{color:var(--turq)!important}.bad{color:var(--tango)!important}
-.chipx{display:inline-block;padding:3px 10px;font:500 12px var(--sans)}
+/* hero */
+.hero{min-height:calc(100vh - 66px);display:flex;flex-direction:column;justify-content:space-between;padding:clamp(40px,7vw,96px) var(--gut) 40px;border-bottom:1px solid var(--line);background:radial-gradient(1200px 600px at 85% 20%,rgba(229,84,43,.07),transparent 60%),var(--ink)}
+.hero h1{font:500 clamp(64px,13vw,220px)/.92 var(--serif);letter-spacing:-.025em;margin:24px 0 32px;max-width:11ch}
+.hero h1 em{font-style:italic;font-weight:400;color:var(--tango)}
+.hero p{max-width:520px;color:var(--stone);font-size:20px;margin:0 0 32px}
+.hero .meta{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:20px;font:400 11px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--ash)}
+.numeral{font:500 clamp(120px,22vw,340px)/.8 var(--serif);letter-spacing:.04em;color:var(--slate);position:absolute;right:var(--gut);top:90px;pointer-events:none;user-select:none}
+
+/* quote */
+.quote{font:400 clamp(32px,5vw,72px)/1.1 var(--serif);font-style:italic;max-width:22ch;margin:0 0 56px}
+.quote span{color:var(--tango)}
+
+/* colour */
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));border:1px solid var(--line)}
+.col{display:flex;flex-direction:column;justify-content:flex-end;min-height:360px;padding:20px 18px}
+.col b{font:500 30px/1 var(--serif);margin-bottom:6px}
+.col span{font:400 11px var(--mono);letter-spacing:.1em;text-transform:uppercase;opacity:.8}
+.col em{font-style:normal;font-size:13px;line-height:1.4;margin-top:10px;opacity:.85}
+.bar{display:flex;height:96px;border:1px solid var(--line)}
+.bar div{display:flex;align-items:flex-end;padding:12px 14px;font:500 11px var(--mono);letter-spacing:.1em;text-transform:uppercase}
+table{width:100%;border-collapse:collapse}
+th{font:500 11px var(--sans);letter-spacing:.2em;text-transform:uppercase;color:var(--stone);text-align:left;padding:0 12px 14px 0;border-bottom:1px solid var(--line)}
+td{padding:14px 12px 14px 0;border-bottom:1px solid var(--line);color:var(--stone);font-size:15px;vertical-align:baseline}
+td.m{font:400 13px var(--mono);color:var(--bone)}
+.sample{display:inline-block;padding:3px 12px;font:500 14px var(--sans)}
+.tw{overflow-x:auto}
 
 /* type */
-.spec{display:grid;grid-template-columns:140px 1fr;gap:8px 24px;align-items:baseline;border-top:1px solid var(--line);padding:14px 0}
-.spec .k{font:400 11px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--ash)}
-.big{font:500 88px/1 var(--serif)}
+.spec{display:grid;grid-template-columns:minmax(150px,220px) 1fr;gap:12px 32px;align-items:baseline;border-top:1px solid var(--line);padding:28px 0}
+.spec .k{color:var(--stone)}
+.huge{font:500 clamp(80px,16vw,260px)/.9 var(--serif);letter-spacing:-.02em}
+.glyphs{font:400 clamp(20px,2.4vw,30px)/1.5 var(--serif);color:var(--stone);word-break:break-all}
 
-/* ph = photography tiles (direction only, no images) */
-.ph{aspect-ratio:4/5;border:1px solid var(--line);position:relative;overflow:hidden;display:flex;align-items:flex-end;padding:12px;font:400 11px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--stone)}
-.ph.a{background:linear-gradient(160deg,#2a2622 0%,#15130f 60%)}
-.ph.b{background:linear-gradient(200deg,#1d2a2a 0%,#0e1415 70%)}
-.ph.c{background:linear-gradient(140deg,#2d221c 0%,#0f0d0c 70%)}
-.ph.d{background:linear-gradient(190deg,#262a2f 0%,#101215 70%)}
+/* mark */
+.markbox{background:var(--ink);border:1px solid var(--line);display:grid;place-items:center;padding:clamp(48px,9vw,120px) 16px;text-align:center}
+.markbox .m{font:500 clamp(48px,11vw,160px)/1 var(--serif);letter-spacing:.2em;text-transform:uppercase;padding-left:.2em}
+.markbox .m b{font-weight:500;color:var(--tango)}
+.mini-mark{display:grid;place-items:center;aspect-ratio:1;border:1px solid var(--line);font:500 40px var(--serif);letter-spacing:.1em}
 
-/* phone */
-.phone{width:300px;background:var(--ink);border:1px solid var(--line);border-radius:30px;padding:18px 18px 22px;position:relative;flex:none}
-.ph-top{display:flex;justify-content:space-between;align-items:center}
-.word{font:500 16px var(--serif);letter-spacing:.2em;text-transform:uppercase}
-.word b{font-weight:500;color:var(--tango)}
-.mini{font:500 10px var(--sans);letter-spacing:.2em;text-transform:uppercase;color:var(--stone)}
-.pill{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 26px;border-radius:999px;font:600 14px var(--sans);text-decoration:none;border:1px solid transparent;color:var(--ink);background:var(--tango)}
-.pill.sm{min-height:32px;padding:0 14px;font-size:11px}
-.pill.s{background:transparent;color:var(--bone);border-color:var(--bone)}
-.pill.h{background:#F0764F}
-.pill.pr{background:#C2441F;color:var(--ink)}
-.pill.f{outline:2px solid var(--turq);outline-offset:3px}
-.pill.d{background:var(--slate);color:var(--ash)}
-.card{background:var(--slate);border-radius:16px;padding:18px}
-.card h4{font:500 28px/1.1 var(--serif);margin:4px 0 6px}
-.card p{margin:0;color:var(--stone);font-size:13px}
-.mono{font-family:var(--mono)}
-.tag{display:inline-flex;align-items:center;height:32px;padding:0 14px;border-radius:999px;border:1px solid var(--line);font-size:13px;color:var(--stone)}
-.tag.on{background:var(--slate);color:var(--bone);border-color:var(--bone)}
-.tag.done{border-color:var(--turq);color:var(--turq)}
-.tag.warn{border-color:var(--tango);color:var(--tango)}
+/* photo tone studies */
+.ph{aspect-ratio:3/4;border:1px solid var(--line);display:flex;align-items:flex-end;padding:16px;font:500 11px var(--sans);letter-spacing:.2em;text-transform:uppercase;color:var(--stone)}
+
+/* components */
+.card{background:var(--slate);border-radius:16px;padding:24px}
+.card h4{font:500 30px/1.1 var(--serif);margin:6px 0 8px}
+.card p{margin:0;color:var(--stone);font-size:14px}
+.tag{display:inline-flex;align-items:center;height:32px;padding:0 14px;border-radius:999px;border:1px solid var(--line);font-size:13px;color:var(--stone);margin:0 8px 8px 0}
+.tag.on{background:var(--slate);color:var(--bone);border-color:var(--bone)}.tag.done{border-color:var(--turq);color:var(--turq)}.tag.warn{border-color:var(--tango);color:var(--tango)}
 .field{display:block;width:100%;height:48px;border:0;border-bottom:1px solid var(--stone);background:transparent;color:var(--bone);font:400 16px var(--sans)}
-.field.fo{border-bottom:2px solid var(--turq)}
-.field.er{border-bottom-color:var(--tango)}
-.field::placeholder{color:var(--ash)}
-.pin{position:absolute;width:22px;height:22px;border-radius:50%;background:var(--tango);color:var(--ink);font:600 11px/22px var(--mono);text-align:center}
-.coach{display:inline-flex;flex-direction:column;background:var(--slate);border-radius:16px;padding:12px 16px}
-.coach b{font:500 22px/1.1 var(--serif)}
-.coach small{font-size:12px;color:var(--stone)}
-pre.chart{margin:0;font:400 13px/1.7 var(--mono);color:var(--bone);overflow-x:auto}
-.t{color:var(--tango)}.u{color:var(--turq)}
-.cap{font-size:12px;color:var(--ash);margin:8px 0 0}
-.nav{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 20px;border:1px solid var(--line);background:var(--ink)}
-.nav nav{display:flex;gap:24px}
-.nav nav a{font:500 11px var(--sans);letter-spacing:.2em;text-transform:uppercase;color:var(--stone);text-decoration:none}
-.icons{display:flex;gap:24px;flex-wrap:wrap}
-.icons svg{width:32px;height:32px;fill:none;stroke:var(--bone);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
-.icons figure{margin:0;text-align:center;font:400 10px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--ash)}
-.icons figure svg{display:block;margin:0 auto 6px}
-.callouts{display:grid;gap:8px;font-size:13px;color:var(--stone)}
-.callouts div{display:grid;grid-template-columns:26px 1fr}
-.callouts i{font:500 11px/1.8 var(--mono);color:var(--tango);font-style:normal}
+.field.fo{border-bottom:2px solid var(--turq)}.field.er{border-bottom-color:var(--tango)}.field::placeholder{color:var(--ash)}
+.coach{display:flex;flex-direction:column;background:var(--slate);border-radius:16px;padding:20px 22px;height:100%}
+.coach b{font:500 28px/1.1 var(--serif)}
+.coach small{font-size:13px;color:var(--stone);margin-top:6px}
+.coach p{margin:14px 0 0;font-size:13px;color:var(--ash);border-top:1px solid var(--line);padding-top:12px}
+.coach.def{outline:1px solid var(--bone)}
+pre.chart{margin:0;font:400 14px/1.8 var(--mono);color:var(--bone);overflow-x:auto}
+pre.chart .t{color:var(--tango)}pre.chart .u{color:var(--turq)}
+.icons{display:flex;gap:32px;flex-wrap:wrap}
+.icons figure{margin:0;text-align:center;font:400 10px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--ash)}
+.icons svg{display:block;margin:0 auto 8px;width:36px;height:36px;fill:none;stroke:var(--bone);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.demo{background:var(--graphite);border:1px solid var(--line);padding:32px}
+.alt .demo{background:var(--ink)}
 
-/* cover */
-.cover{background:var(--ink);border:1px solid var(--line);border-radius:6px;padding:72px 56px;min-height:560px;display:flex;flex-direction:column;justify-content:space-between}
-.cover h1{font:500 clamp(48px,9vw,120px)/.98 var(--serif);margin:24px 0 16px;letter-spacing:-.015em;max-width:900px}
-.cover h1 b{font-weight:500;color:var(--tango)}
-.cover p{color:var(--stone);max-width:560px;font-size:18px;margin:0}
-.toc{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px 32px;font:400 12px var(--mono);letter-spacing:.06em;color:var(--stone);text-transform:uppercase;border-top:1px solid var(--line);padding-top:20px}
+/* phones */
+.phones{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:24px;align-items:start}
+.phone{background:var(--ink);border:1px solid var(--line);border-radius:36px;padding:22px 20px 26px;max-width:340px;width:100%;margin:0 auto}
+.ptop{display:flex;justify-content:space-between;align-items:center}
+.ptop .word{font-size:15px}
+.mini{font:500 10px var(--sans);letter-spacing:.22em;text-transform:uppercase;color:var(--stone)}
+.phone h5{font:500 34px/1.05 var(--serif);margin:8px 0 12px}
+.phone .card{padding:16px;margin-bottom:12px}
+.phone .card h4{font-size:26px}
+.cap{text-align:center;margin:14px 0 0;font:400 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--ash)}
+.site-nav{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 24px;border:1px solid var(--line);background:var(--ink)}
+.site-nav nav{display:flex;gap:28px}.site-nav nav a{font:500 11px var(--sans);letter-spacing:.22em;text-transform:uppercase;color:var(--stone);text-decoration:none}
 
-.fade{animation:f 1s ease both}@keyframes f{from{opacity:0}to{opacity:1}}
+.fade{animation:f 1.1s ease both}@keyframes f{from{opacity:0}to{opacity:1}}
 @media (prefers-reduced-motion:reduce){.fade{animation:none}}
-a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(--turq);outline-offset:3px}
-
-@media (max-width:900px){
- .page{grid-template-columns:1fr}
- .left{border-right:0;border-bottom:1px solid var(--line);padding:32px 20px}
- .right{padding:32px 20px}
- .left h1{font-size:44px}
- .c4{grid-template-columns:repeat(2,minmax(0,1fr))}
- .c3{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media (max-width:760px){
+ .top nav{display:none}
  .spec{grid-template-columns:1fr}
- .big{font-size:56px}
- .cover{padding:40px 20px}
- .nav nav{display:none}
+ .col{min-height:220px}
+ .numeral{display:none}
+ .demo{padding:20px}
 }
 </style>
 </head>
 <body>
-<div class="deck">
+
+<header class="top">
+ <a class="word" href="#top">Encore<b>XL</b></a>
+ <nav><a href="#idea">Idea</a><a href="#colour">Colour</a><a href="#type">Type</a><a href="#mark">Mark</a><a href="#voice">Voice</a><a href="#components">Components</a><a href="#screens">Screens</a><a href="#coaches">Coaches</a></nav>
+ <a class="pill sm" href="#open">v0.1</a>
+</header>
 
 <!-- COVER -->
-<div class="cover fade">
- <div><span class="word" style="font-size:22px">Encore<b>XL</b></span></div>
+<div class="hero fade" id="top" style="position:relative">
+ <div class="numeral" aria-hidden="true">XL</div>
  <div>
-  <p class="mini">Brand guidelines · v0.1 · 3 December 2026</p>
-  <h1>A private club for <b>comebacks.</b></h1>
-  <p>Encore40 is where the coach knows your name and your shoulder. Direction: <em>Members' Club</em>. Dark, warm, serif, and one orange pop.</p>
+  <div class="eyebrow" style="margin:0">Brand guidelines · v0.1 · 3 December 2026</div>
+  <h1>A private club for <em>comebacks.</em></h1>
+  <p>Encore40 is where the coach knows your name and your shoulder. Direction: Members' Club. Dark, warm, serif, with one orange pop.</p>
+  <a class="pill" href="#idea">Read the guidelines</a>
  </div>
- <div class="toc"><span>01 Idea and frame</span><span>02 Colour</span><span>03 Usage</span><span>04 Proportions</span><span>05 Photography</span><span>06 Typography</span><span>07 Template</span><span>08 Variants</span><span>09 Components</span><span>10 Cards</span><span>11 Page patterns</span><span>12 Voice and mark</span></div>
+ <div class="meta"><span>Day 24 · 40 for 40</span><span>Ink · Bone · Tango · Turquoise</span><span>Cormorant · Inter · Plex Mono</span></div>
 </div>
 
-<!-- 01 IDEA -->
-<div class="page">
- <div class="left">
-  <div class="sec">Idea and frame</div>
-  <h1>The club</h1>
-  <p>Encore40 is a private members' club for comebacks. Quiet, expensive and a bit wry, with a coach who remembers. It borrows the restraint of a lab and the warmth of a serif.</p>
-  <ol class="rules">
-   <li><span><b>Warm, not clinical.</b> Dark base, bone text, a serif for the words that matter.</span></li>
-   <li><span><b>Athletes, not patients.</b> Nobody here is a beginner, and nobody is made to feel old.</span></li>
-   <li><span><b>Calm by default.</b> One thing per screen gets the orange.</span></li>
-   <li><span><b>Short.</b> Today and this week. Never next month.</span></li>
-  </ol>
-  <div class="foot">Encore40 · Brand guidelines v0.1</div>
- </div>
- <div class="right">
-  <div>
-   <div class="lab">The frame</div>
-   <div class="row c3" style="gap:20px">
-    <div><b style="font:500 11px var(--mono);letter-spacing:.1em;color:var(--tango)">WHO</b><p style="color:var(--stone);margin:6px 0 0">People around 40 who trained seriously once (school, college, semi-pro) and still want to compete, now with kids and less time.</p></div>
-    <div><b style="font:500 11px var(--mono);letter-spacing:.1em;color:var(--tango)">WHAT</b><p style="color:var(--stone);margin:6px 0 0">A workout planner and log inside a chat. A coach who builds the plan, remembers injuries and shows only this week.</p></div>
-    <div><b style="font:500 11px var(--mono);letter-spacing:.1em;color:var(--tango)">WHERE</b><p style="color:var(--stone);margin:6px 0 0">A phone, between the school run and a meeting. ChatGPT or Claude, then a quick look at the plan.</p></div>
-    <div><b style="font:500 11px var(--mono);letter-spacing:.1em;color:var(--tango)">WHEN</b><p style="color:var(--stone);margin:6px 0 0">Before a session, straight after it, and once a block ends. Short every time.</p></div>
-    <div><b style="font:500 11px var(--mono);letter-spacing:.1em;color:var(--tango)">WHY</b><p style="color:var(--stone);margin:6px 0 0">To train like the person you used to be, around the knee and the shoulder you have now.</p></div>
-    <div><b style="font:500 11px var(--mono);letter-spacing:.1em;color:var(--tango)">FEELING</b><p style="color:var(--stone);margin:6px 0 0">Welcome back. Calm, grown up, a little wry. Never shouty.</p></div>
-   </div>
+<!-- I IDEA -->
+<section id="idea">
+ <div class="wrap">
+  <div class="eyebrow"><i>I</i>The idea</div>
+  <h2>Quiet, expensive, <em>a little wry.</em></h2>
+  <p class="lede">The elite training lab is the right mood and the wrong temperature. Nike and Gatorade performance labs are cold white rooms. Third Space and Equinox keep the same restraint, but add a serif, a dark room and a sense that someone knows you. That is the one we want.</p>
+  <p class="quote">A private members' club for <span>comebacks,</span> where the coach knows your name and your shoulder.</p>
+
+  <h3>The frame</h3>
+  <div class="grid g3">
+   <div class="rule"><span class="k">Who</span><b>People around forty</b><p>They trained seriously once (school, college, semi-pro), still want to compete, and now have kids, a job and a knee with opinions.</p></div>
+   <div class="rule"><span class="k">What</span><b>A coach in a chat</b><p>It builds the plan, records it through tools, remembers injuries and shows only this week. No wall of text.</p></div>
+   <div class="rule"><span class="k">Where</span><b>A phone, mid-day</b><p>Between the school run and a meeting. ChatGPT or Claude, then a quick look at the plan.</p></div>
+   <div class="rule"><span class="k">When</span><b>Before, after, at block end</b><p>A game plan before a session, one wrap-up straight after, a short progress story once a block ends.</p></div>
+   <div class="rule"><span class="k">Why</span><b>To train like you used to</b><p>Pick whose prime you want. The coach works around the shoulder and the knee you have now.</p></div>
+   <div class="rule"><span class="k">Feeling</span><b>Welcome back</b><p>Calm, grown up, a little wry. A well run club, never a shouting gym.</p></div>
   </div>
-  <div style="font:500 40px/1.15 var(--serif);max-width:760px">"A private members' club for comebacks, where the coach knows your name and your shoulder."</div>
-  <div>
-   <div class="lab">Never</div>
-   <div class="row c2" style="gap:12px 32px;color:var(--stone)">
-    <div><b class="bad mono">×</b> A cold white lab: the Nike and Gatorade performance look</div>
-    <div><b class="bad mono">×</b> A locker room: no lockers, towels or steel benches</div>
-    <div><b class="bad mono">×</b> A stage or spotlight: no encore theatrics</div>
-    <div><b class="bad mono">×</b> Gym bro: no flexing, no shouting, no stock gym photos</div>
-   </div>
+
+  <h3>Principles</h3>
+  <div class="grid g3">
+   <div class="rule"><span class="k">01</span><b>Warm, not clinical</b><p>Dark base, bone text, a serif for the words that matter. The lab look is a reference, never the destination.</p></div>
+   <div class="rule"><span class="k">02</span><b>Athletes, not patients</b><p>Nobody here is a beginner and nobody is made to feel old or on the decline.</p></div>
+   <div class="rule"><span class="k">03</span><b>One pop a screen</b><p>Tango is the thing to do next. If two things are orange, neither is.</p></div>
+   <div class="rule"><span class="k">04</span><b>Short, always</b><p>Today and this week. Never next month, never a paragraph where a line works.</p></div>
+   <div class="rule"><span class="k">05</span><b>Show the working</b><p>Charts are text, numbers are mono, and every plan change shows old against new.</p></div>
+   <div class="rule"><span class="k">06</span><b>Honest materials</b><p>Flat ink, bone paper, no gloss, no gradients, no glow, no stock photography.</p></div>
   </div>
-  <div class="note">References we like: Third Space (serif with tracked sans, dark, pill buttons, wry voice) and Equinox (monochrome restraint). We take the mood, never the marks.</div>
- </div>
-</div>
 
-<!-- 02 COLOUR -->
-<div class="page">
- <div class="left">
-  <div class="sec">Palette overview</div>
-  <h1>Colour</h1>
-  <p>The Encore40 palette is built from the members' club: ink for the room, bone for the words, and one pair of accents that does all the signalling. Orange asks. Turquoise confirms.</p>
-  <ol class="rules">
-   <li><span><b>Ink</b> replaces black. Graphite and Slate are the layers above it.</span></li>
-   <li><span><b>Bone</b> replaces white. Stone and Ash are its quieter voices.</span></li>
-   <li><span><b>Tango</b> is the only orange. One pop a screen, always the thing to press.</span></li>
-   <li><span><b>Turquoise</b> means done and good news. Nothing else.</span></li>
-  </ol>
-  <div class="foot">Encore40 · Brand guidelines v0.1</div>
+  <h3>Never</h3>
+  <ul class="never">
+   <li>A cold white lab, the Nike and Gatorade performance look</li>
+   <li>A locker room: lockers, towels, steel benches, tiled walls</li>
+   <li>A stage or spotlight: no encore theatrics, no curtains, no beams</li>
+   <li>Gym bro: no flexing, no shouting, no "beast mode", no stock gym photos</li>
+   <li>Pure white or pure black anywhere</li>
+  </ul>
+  <p class="small" style="margin-top:32px">References for mood, never for marks: Third Space (serif and tracked sans, dark, pill buttons, wry voice) and Equinox (monochrome restraint).</p>
  </div>
- <div class="right">
-  <div><div class="lab">Base: the room</div>
-   <div class="row c4">
-    <div class="sw"><i style="background:#0E1012"></i><b>Ink</b><span>#0E1012</span></div>
-    <div class="sw"><i style="background:#17191C"></i><b>Graphite</b><span>#17191C</span></div>
-    <div class="sw"><i style="background:#23262B"></i><b>Slate</b><span>#23262B</span></div>
-    <div class="sw"><i style="background:#343840"></i><b>Line</b><span>#343840</span></div>
-   </div></div>
-  <div><div class="lab">Anchor: replaces white</div>
-   <div class="row c4">
-    <div class="sw"><i style="background:#F3EFE7"></i><b>Bone</b><span>#F3EFE7</span></div>
-    <div class="sw"><i style="background:#B8B3A8"></i><b>Stone</b><span>#B8B3A8</span></div>
-    <div class="sw"><i style="background:#8F8E89"></i><b>Ash</b><span>#8F8E89</span></div>
-    <div class="sw"><i style="background:#14706E"></i><b>Deep teal</b><span>#14706E</span></div>
-   </div></div>
-  <div><div class="lab">Accent pair: ask and confirm</div>
-   <div class="row c4">
-    <div class="sw tall" style="grid-column:span 2"><div class="pair"><i style="background:#E5542B;flex:3"></i><i style="background:#3FB8AF;flex:2"></i></div><b>Tango + Turquoise</b><span>#E5542B · #3FB8AF</span></div>
-    <div class="sw tall"><div class="pair"><i style="background:#E5542B;flex:1"></i></div><b>Tango</b><span>The one pop</span></div>
-    <div class="sw tall"><div class="pair"><i style="background:#3FB8AF;flex:1"></i></div><b>Turquoise</b><span>Done</span></div>
-   </div></div>
-  <div class="note">Never use pure white (#FFFFFF) or pure black (#000000). Bone and Ink take their place everywhere.</div>
- </div>
-</div>
+</section>
 
-<!-- 03 USAGE -->
-<div class="page">
- <div class="left">
-  <div class="sec">Colour usage</div>
-  <h1>Where each colour lives</h1>
-  <p>Every colour has a job. If a colour is doing a job that isn't on this page, it's the wrong colour.</p>
-  <ol class="rules">
-   <li><span><b>Layers go up in lightness.</b> Ink, Graphite, Slate, in that order.</span></li>
-   <li><span><b>Text on Ink is Bone, Stone or Ash.</b> Bone for what to read, Stone for support, Ash for captions.</span></li>
-   <li><span><b>Buttons are Tango fill with Ink text.</b> Never Bone text on Tango: it fails.</span></li>
-   <li><span><b>Never use Tango to warn.</b> Nothing here means late, missed or failed.</span></li>
-  </ol>
-  <div class="foot">Encore40 · Brand guidelines v0.1</div>
- </div>
- <div class="right">
-  <table class="tbl">
-   <tr><th>Colour</th><th>Use</th></tr>
-   <tr><td class="m">Ink #0E1012</td><td>App and page background. The wordmark's ground.</td></tr>
-   <tr><td class="m">Graphite #17191C</td><td>Sections, the coach's side of a conversation.</td></tr>
-   <tr><td class="m">Slate #23262B</td><td>Cards, selected tags, coach chips.</td></tr>
-   <tr><td class="m">Line #343840</td><td>Hairlines, dividers, quiet outlines. Never text.</td></tr>
-   <tr><td class="m">Bone #F3EFE7</td><td>Headlines, body text, secondary button outline.</td></tr>
-   <tr><td class="m">Stone #B8B3A8</td><td>Second text, labels, nav.</td></tr>
-   <tr><td class="m">Ash #8F8E89</td><td>Captions and placeholders only.</td></tr>
-   <tr><td class="m">Tango #E5542B</td><td>Primary button, the one thing to do next, numbered markers. Large text on Slate only.</td></tr>
-   <tr><td class="m">Turquoise #3FB8AF</td><td>Done, good news, the progress already made, focus rings.</td></tr>
-   <tr><td class="m">Deep teal #14706E</td><td>Quiet fills behind Bone text, such as a finished session band.</td></tr>
-  </table>
-  <div class="lab" style="margin-top:8px">Never</div>
-  <div class="row c2" style="gap:10px 32px;color:var(--stone);font-size:14px">
-   <div><b class="bad mono">×</b> #FFFFFF or #000000</div>
-   <div><b class="bad mono">×</b> Bone text on Tango (3.25:1)</div>
-   <div><b class="bad mono">×</b> Tango as an error or warning</div>
-   <div><b class="bad mono">×</b> Turquoise on anything you can't tap or finish</div>
-   <div><b class="bad mono">×</b> Gradients, glow or glass</div>
-   <div><b class="bad mono">×</b> A second orange, or a third accent</div>
+<!-- II COLOUR -->
+<section id="colour" class="alt">
+ <div class="wrap">
+  <div class="eyebrow"><i>II</i>Colour</div>
+  <h2>Ink does the work. <em>Orange asks.</em></h2>
+  <p class="lede">A dark room with bone paper on the table. Tango is the one orange and it always means the next move. Turquoise is the one confirmation, and it only ever means done.</p>
+
+  <h3>Base: the room</h3>
+  <div class="cols">
+   <div class="col" style="background:#0E1012;color:#F3EFE7"><b>Ink</b><span>#0E1012</span><em>App and page ground. Replaces black.</em></div>
+   <div class="col" style="background:#17191C;color:#F3EFE7"><b>Graphite</b><span>#17191C</span><em>Alternate sections, the coach's side of a chat.</em></div>
+   <div class="col" style="background:#23262B;color:#F3EFE7"><b>Slate</b><span>#23262B</span><em>Cards, selected tags, coach chips.</em></div>
+   <div class="col" style="background:#343840;color:#F3EFE7"><b>Line</b><span>#343840</span><em>Hairlines and dividers. Never text.</em></div>
   </div>
- </div>
-</div>
+  <h3>Anchor: the paper</h3>
+  <div class="cols">
+   <div class="col" style="background:#F3EFE7;color:#0E1012"><b>Bone</b><span>#F3EFE7</span><em>Headlines and body text. Replaces white.</em></div>
+   <div class="col" style="background:#B8B3A8;color:#0E1012"><b>Stone</b><span>#B8B3A8</span><em>Second text, labels, nav.</em></div>
+   <div class="col" style="background:#8F8E89;color:#0E1012"><b>Ash</b><span>#8F8E89</span><em>Captions and placeholders only.</em></div>
+   <div class="col" style="background:#14706E;color:#F3EFE7"><b>Deep teal</b><span>#14706E</span><em>Quiet fill behind Bone text, such as a finished block.</em></div>
+  </div>
+  <h3>Accent: ask and confirm</h3>
+  <div class="cols" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))">
+   <div class="col" style="background:#E5542B;color:#0E1012;min-height:440px"><b style="font-size:48px">Tango</b><span>#E5542B</span><em>The one orange. Primary button, the next move, numbered markers. Always with Ink text.</em></div>
+   <div class="col" style="background:#3FB8AF;color:#0E1012;min-height:440px"><b style="font-size:48px">Turquoise</b><span>#3FB8AF</span><em>Done and good news. Progress already made, completed tags, focus rings. Nothing else.</em></div>
+  </div>
 
-<!-- 04 PROPORTIONS + CONTRAST -->
-<div class="page">
- <div class="left">
-  <div class="sec">Proportions and contrast</div>
-  <h1>The 75 / 20 / 5 rule</h1>
-  <p>Across every screen, page and message, the split stays fixed. It's what keeps the system calm.</p>
-  <ol class="rules">
-   <li><span><b>75% base:</b> Ink, Graphite and Slate.</span></li>
-   <li><span><b>20% anchor:</b> Bone, Stone and Ash, which is mostly words.</span></li>
-   <li><span><b>5% accent:</b> Tango and Turquoise together.</span></li>
-   <li><span><b>Contrast is part of the brand.</b> Body text is at least 4.5:1, large text at least 3:1.</span></li>
-  </ol>
-  <div class="foot">Encore40 · Brand guidelines v0.1</div>
+  <h3>Proportions</h3>
+  <div class="bar"><div style="background:#17191C;flex:75;color:var(--stone)">Base 75</div><div style="background:#F3EFE7;flex:20;color:var(--ink)">Anchor 20</div><div style="background:#E5542B;flex:5;color:var(--ink)">5</div></div>
+  <p class="small" style="margin-top:12px">Fixed on every screen and every page. On a phone the base splits roughly 60 Ink and 15 Slate. Most of the anchor is simply words.</p>
+
+  <h3>Where each colour lives</h3>
+  <div class="tw"><table>
+   <tr><th>Colour</th><th>Does</th><th>Never does</th></tr>
+   <tr><td class="m">Ink</td><td>Background, button text, the wordmark's ground</td><td>Text on Slate or Graphite</td></tr>
+   <tr><td class="m">Slate</td><td>Cards, selected tags, chips, 16px radius</td><td>Borders, text</td></tr>
+   <tr><td class="m">Bone</td><td>Headlines, body, secondary button outline</td><td>Text on Tango</td></tr>
+   <tr><td class="m">Stone / Ash</td><td>Second text and labels / captions</td><td>Anything you need to read at a glance</td></tr>
+   <tr><td class="m">Tango</td><td>One primary button or marker a screen</td><td>Warn, error, late or missed</td></tr>
+   <tr><td class="m">Turquoise</td><td>Done, good news, focus rings</td><td>Decorate, or sit on anything you can't finish</td></tr>
+  </table></div>
+
+  <h3>Contrast, checked</h3>
+  <div class="tw"><table>
+   <tr><th>Pairing</th><th>Ratio</th><th>Use</th></tr>
+   <tr><td><span class="sample" style="background:#0E1012;color:#F3EFE7">Bone on Ink</span></td><td class="m ok">16.62:1 AAA</td><td>Body and headlines</td></tr>
+   <tr><td><span class="sample" style="background:#23262B;color:#F3EFE7">Bone on Slate</span></td><td class="m ok">13.23:1 AAA</td><td>Card text</td></tr>
+   <tr><td><span class="sample" style="background:#0E1012;color:#B8B3A8">Stone on Ink</span></td><td class="m ok">9.13:1 AAA</td><td>Second text</td></tr>
+   <tr><td><span class="sample" style="background:#23262B;color:#B8B3A8">Stone on Slate</span></td><td class="m ok">7.26:1 AAA</td><td>Card second text</td></tr>
+   <tr><td><span class="sample" style="background:#0E1012;color:#8F8E89">Ash on Ink</span></td><td class="m ok">5.81:1 AA</td><td>Captions</td></tr>
+   <tr><td><span class="sample" style="background:#E5542B;color:#0E1012">Ink on Tango</span></td><td class="m ok">5.12:1 AA</td><td>Button text</td></tr>
+   <tr><td><span class="sample" style="background:#0E1012;color:#E5542B">Tango on Ink</span></td><td class="m ok">5.12:1 AA</td><td>Accent text</td></tr>
+   <tr><td><span class="sample" style="background:#23262B;color:#E5542B">Tango on Slate</span></td><td class="m">4.07:1</td><td>Large text only (24px and up)</td></tr>
+   <tr><td><span class="sample" style="background:#0E1012;color:#3FB8AF">Turquoise on Ink</span></td><td class="m ok">7.89:1 AAA</td><td>Done states</td></tr>
+   <tr><td><span class="sample" style="background:#14706E;color:#F3EFE7">Bone on Deep teal</span></td><td class="m ok">5.13:1 AA</td><td>Finished block band</td></tr>
+   <tr><td><span class="sample" style="background:#E5542B;color:#F3EFE7">Bone on Tango</span></td><td class="m bad">3.25:1 fails</td><td class="bad">Never</td></tr>
+  </table></div>
+
+  <h3>Never</h3>
+  <ul class="never">
+   <li>#FFFFFF or #000000</li>
+   <li>Bone text on Tango</li>
+   <li>Tango as an error or warning. Nothing here means late, missed or failed</li>
+   <li>Turquoise on anything you can't tap or finish</li>
+   <li>A second orange, a third accent, a gradient, a glow</li>
+  </ul>
  </div>
- <div class="right">
-  <div><div class="lab">Proportion</div>
-   <div class="bar"><div style="background:#17191C;flex:75;color:var(--stone)">Base 75</div><div style="background:#F3EFE7;flex:20;color:var(--ink)">Anchor 20</div><div style="background:#E5542B;flex:5;color:var(--ink)">5</div></div></div>
-  <div><div class="lab">Contrast, checked</div>
-  <table class="tbl">
-   <tr><th>Text</th><th>On</th><th>Ratio</th><th>Passes</th></tr>
-   <tr><td><span class="chipx" style="background:#0E1012;color:#F3EFE7">Bone</span></td><td>Ink</td><td class="m">16.62:1</td><td class="ok">AAA</td></tr>
-   <tr><td><span class="chipx" style="background:#17191C;color:#F3EFE7">Bone</span></td><td>Graphite</td><td class="m">15.36:1</td><td class="ok">AAA</td></tr>
-   <tr><td><span class="chipx" style="background:#23262B;color:#F3EFE7">Bone</span></td><td>Slate</td><td class="m">13.23:1</td><td class="ok">AAA</td></tr>
-   <tr><td><span class="chipx" style="background:#0E1012;color:#B8B3A8">Stone</span></td><td>Ink</td><td class="m">9.13:1</td><td class="ok">AAA</td></tr>
-   <tr><td><span class="chipx" style="background:#23262B;color:#B8B3A8">Stone</span></td><td>Slate</td><td class="m">7.26:1</td><td class="ok">AAA</td></tr>
-   <tr><td><span class="chipx" style="background:#0E1012;color:#8F8E89">Ash</span></td><td>Ink</td><td class="m">5.81:1</td><td class="ok">AA</td></tr>
-   <tr><td><span class="chipx" style="background:#23262B;color:#8F8E89">Ash</span></td><td>Slate</td><td class="m">4.62:1</td><td class="ok">AA</td></tr>
-   <tr><td><span class="chipx" style="background:#E5542B;color:#0E1012">Ink</span></td><td>Tango</td><td class="m">5.12:1</td><td class="ok">AA</td></tr>
-   <tr><td><span class="chipx" style="background:#0E1012;color:#E5542B">Tango</span></td><td>Ink</td><td class="m">5.12:1</td><td class="ok">AA</td></tr>
-   <tr><td><span class="chipx" style="background:#23262B;color:#E5542B">Tango</span></td><td>Slate</td><td class="m">4.07:1</td><td>Large text only</td></tr>
-   <tr><td><span class="chipx" style="background:#0E1012;color:#3FB8AF">Turquoise</span></td><td>Ink</td><td class="m">7.89:1</td><td class="ok">AAA</td></tr>
-   <tr><td><span class="chipx" style="background:#14706E;color:#F3EFE7">Bone</span></td><td>Deep teal</td><td class="m">5.13:1</td><td class="ok">AA</td></tr>
-   <tr><td><span class="chipx" style="background:#E5542B;color:#F3EFE7">Bone</span></td><td>Tango</td><td class="m bad">3.25:1</td><td class="bad">Fails. Never.</td></tr>
+</section>
+
+<!-- III TYPE -->
+<section id="type">
+ <div class="wrap">
+  <div class="eyebrow"><i>III</i>Typography</div>
+  <h2>A serif for the voice, <em>a mono for the work.</em></h2>
+  <p class="lede">Three free Google Fonts. The serif does the talking, the sans does the reading and the mono counts.</p>
+
+  <div class="huge">Aa<span style="color:var(--tango)">.</span></div>
+
+  <div class="spec"><div class="k">Cormorant Garamond<br><span style="color:var(--ash)">400 · 500 · 600 · italic</span></div><div><div style="font:500 clamp(40px,6vw,88px)/1 var(--serif)">Pick whose prime.<br><em style="font-weight:400;color:var(--stone)">We'll sort the rest.</em></div><p class="small" style="margin-top:20px">Headlines, the coach's line, card titles, the wordmark. 28px and above only: it thins out below that.</p><div class="glyphs">ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz 0123456789</div></div></div>
+  <div class="spec"><div class="k">Inter<br><span style="color:var(--ash)">400 · 500 · 600</span></div><div><div style="font-size:20px;max-width:560px;color:var(--bone)">Today is lower body and a long walk. Your left knee has opinions, so the lunges stay light and the hamstrings do the talking.</div><p class="small" style="margin-top:20px">Body, buttons, forms. Labels are Inter 500 in tiny caps with 0.2em tracking, 10 to 12px.</p></div></div>
+  <div class="spec"><div class="k">IBM Plex Mono<br><span style="color:var(--ash)">400 · 500</span></div><div><div class="mono" style="font-size:clamp(28px,4vw,52px);line-height:1.2">4 × 6 @ 62.5 kg</div><div class="mono small" style="margin-top:8px;letter-spacing:.1em">WEEK 2 OF 5 · THU 03 DEC · 45 MIN · REST 90 S</div><p class="small" style="margin-top:20px">Every number: sets, reps, weights, dates, times, and the text chart.</p></div></div>
+
+  <h3>Scale</h3>
+  <div class="tw"><table>
+   <tr><th>Role</th><th>Font</th><th>Size and leading</th></tr>
+   <tr><td>Display</td><td class="m">Cormorant 500</td><td class="m">64 to 220 / 0.95</td></tr>
+   <tr><td>Section</td><td class="m">Cormorant 500</td><td class="m">40 / 1.1</td></tr>
+   <tr><td>Card title</td><td class="m">Cormorant 500</td><td class="m">28 / 1.15</td></tr>
+   <tr><td>Body</td><td class="m">Inter 400</td><td class="m">16 / 1.65</td></tr>
+   <tr><td>Numbers</td><td class="m">Plex Mono 400</td><td class="m">16 to 52</td></tr>
+   <tr><td>Label</td><td class="m">Inter 500 caps, +0.22em</td><td class="m">11 / 1.4</td></tr>
   </table></div>
  </div>
-</div>
+</section>
 
-<!-- 05 PHOTOGRAPHY -->
-<div class="page">
- <div class="left">
-  <div class="sec">Photography</div>
-  <h1>Photography</h1>
-  <p>If we use photos at all, they look like a members' club, not a gym. Grown-ups, mid-effort, in low warm light. Direction only: we have no photos yet.</p>
-  <ol class="rules">
-   <li><span><b>Real people, mid-effort.</b> Sweat is fine. Staged flexing is not.</span></li>
-   <li><span><b>Low, warm light</b> with deep shadow. No white studios, no spotlights.</span></li>
-   <li><span><b>Grown-ups.</b> People of about forty, in kit that has seen some use.</span></li>
-   <li><span><b>Details over faces.</b> Hands on a racket grip, a taped knee, a chalked bar, a kettlebell on timber.</span></li>
-  </ol>
-  <div class="foot">Encore40 · Brand guidelines v0.1</div>
+<!-- IV MARK -->
+<section id="mark" class="alt">
+ <div class="wrap">
+  <div class="eyebrow"><i>IV</i>The mark</div>
+  <h2>Forty, <em>in numerals.</em></h2>
+  <p class="lede">Encore XL. XL is 40 in Roman numerals, set like a club crest in tracked Cormorant caps, with the XL in Tango. It is the only place the orange appears in the logo.</p>
+  <div class="markbox"><div class="m">Encore<b>XL</b></div></div>
+  <div class="grid g4" style="margin-top:32px">
+   <div><div class="mini-mark"><span>E<span style="color:var(--tango)">XL</span></span></div><p class="small">Short form: E and XL, for avatars and app icons. Still to be drawn.</p></div>
+   <div class="rule"><span class="k">Clear space</span><p>Leave the height of the E on all sides.</p></div>
+   <div class="rule"><span class="k">Minimum size</span><p>16px tall on screen. Below that, use the short form.</p></div>
+   <div class="rule"><span class="k">Placement</span><p>Top left of every screen, never centred in a header, never over a photo.</p></div>
+  </div>
+  <h3>Never</h3>
+  <ul class="never"><li>Spell it "Encore 40" or "ENCORE XL" in running text. In sentences it is Encore40</li><li>Put XL in Turquoise, or the whole mark in Tango</li><li>Add a swoosh, a dumbbell, a racket, a flame or a shadow</li></ul>
  </div>
- <div class="right">
-  <div><div class="lab">Direction, as tone studies (not photos)</div>
-   <div class="row c4">
-    <div class="ph a">Court, late light</div><div class="ph b">Hands, grip tape</div><div class="ph c">Bar, chalk, timber</div><div class="ph d">Taped knee</div>
-   </div></div>
-  <div class="note">Never: stock gym photos, mirror selfies, spotlit stages, white lab sets, before and after shots. Any real photo of a person needs their consent and EXIF stripped.</div>
- </div>
-</div>
+</section>
 
-<!-- 06 TYPE -->
-<div class="page">
- <div class="left">
-  <div class="sec">Typography</div>
-  <h1>Typography</h1>
-  <p>A serif for the voice, a clean sans for the work, a mono for the numbers. All three are free Google Fonts.</p>
-  <ol class="rules">
-   <li><span><b>Cormorant Garamond</b> for headlines, 28px and up only. It thins out below that.</span></li>
-   <li><span><b>Inter</b> for everything you read or press.</span></li>
-   <li><span><b>IBM Plex Mono</b> for every number: sets, weights, dates and the text chart.</span></li>
-   <li><span><b>Labels are tiny, tracked caps</b> in Inter, 10 to 12px, 0.2em spacing.</span></li>
-  </ol>
-  <div class="foot">Encore40 · Brand guidelines v0.1</div>
+<!-- V PHOTO -->
+<section id="photo">
+ <div class="wrap">
+  <div class="eyebrow"><i>V</i>Photography</div>
+  <h2>A club, <em>not a gym.</em></h2>
+  <p class="lede">We have no photos yet, and the app can live without them. If we use any, they look like they were shot in a members' club at six in the evening. These are tone studies, not photographs.</p>
+  <div class="grid g4">
+   <div class="ph" style="background:linear-gradient(165deg,#2c2622,#0f0e0c 70%)">Court, late light</div>
+   <div class="ph" style="background:linear-gradient(200deg,#1f2c2c,#0b1011 70%)">Hands, grip tape</div>
+   <div class="ph" style="background:linear-gradient(150deg,#2f241d,#0d0b0a 70%)">Bar, chalk, timber</div>
+   <div class="ph" style="background:linear-gradient(195deg,#272b31,#0e1013 70%)">A taped knee</div>
+  </div>
+  <div class="grid g4" style="margin-top:40px">
+   <div class="rule"><span class="k">01</span><b>Mid-effort</b><p>Real people, real sweat. Never a pose, never a flex.</p></div>
+   <div class="rule"><span class="k">02</span><b>Low, warm light</b><p>Deep shadow, one source. No white studios, no spotlights.</p></div>
+   <div class="rule"><span class="k">03</span><b>Grown-ups</b><p>About forty, in kit that has seen some use.</p></div>
+   <div class="rule"><span class="k">04</span><b>Detail over faces</b><p>A grip, a strap, a chalked hand, a kettlebell on timber.</p></div>
+  </div>
+  <p class="small" style="margin-top:32px">Any real photo of a person needs their consent, and EXIF stripped before it is committed. No stock gym photos, no mirror selfies, no before and after.</p>
  </div>
- <div class="right">
-  <div class="big">Aa 40</div>
-  <div class="spec"><div class="k">Cormorant Garamond<br>400 · 500 · 600</div><div style="font:500 56px/1.05 var(--serif)">Pick whose prime.<br><span style="color:var(--stone)">We'll sort the rest.</span></div></div>
-  <div class="spec"><div class="k">Inter<br>400 · 500 · 600</div><div style="font-size:17px;max-width:520px">Today is lower body and a long walk. Your left knee has opinions, so the lunges stay light and the hamstrings do the talking.</div></div>
-  <div class="spec"><div class="k">IBM Plex Mono<br>400 · 500</div><div class="mono" style="font-size:32px">4 × 6 @ 62.5 kg<div style="font-size:13px;color:var(--ash);margin-top:6px">WEEK 2 OF 5 · THU 03 DEC · 45 MIN</div></div></div>
-  <div><div class="lab">Scale</div>
-  <table class="tbl">
-   <tr><th>Role</th><th>Font</th><th>Size</th></tr>
-   <tr><td>Hero</td><td>Cormorant 500</td><td class="m">64 / 1.05</td></tr>
-   <tr><td>Section</td><td>Cormorant 500</td><td class="m">40 / 1.1</td></tr>
-   <tr><td>Card title</td><td>Cormorant 500</td><td class="m">28 / 1.15</td></tr>
-   <tr><td>Body</td><td>Inter 400</td><td class="m">16 / 1.6</td></tr>
-   <tr><td>Numbers</td><td>Plex Mono 400</td><td class="m">16 to 32</td></tr>
-   <tr><td>Label</td><td>Inter 500, caps, 0.2em</td><td class="m">12 / 1.4</td></tr>
-  </table></div>
- </div>
-</div>
+</section>
 
-<!-- 07 TEMPLATE -->
-<div class="page">
- <div class="left">
-  <div class="sec">Template · today</div>
-  <h1>The reveal</h1>
-  <p>One layout that every screen is built from. This is the first reveal after onboarding: the legend, this week and the one thing to do next.</p>
-  <ol class="rules">
-   <li><span><b>Wordmark top left</b> in Cormorant caps, one pill button top right.</span></li>
-   <li><span><b>A tiny tracked label</b> says where you are in the block.</span></li>
-   <li><span><b>The headline is the coach's line,</b> in serif, at most two lines.</span></li>
-   <li><span><b>Today sits on a Slate card.</b> Title, minutes, number of exercises.</span></li>
-   <li><span><b>The coach chip</b> says who is talking.</span></li>
-   <li><span><b>One Tango button</b> at the bottom, full width, always the next move.</span></li>
-  </ol>
-  <div class="foot">Encore40 · Brand guidelines v0.1</div>
- </div>
- <div class="right">
-  <div style="display:flex;gap:40px;align-items:flex-start;flex-wrap:wrap">
-   <div class="phone" style="position:relative">
-    <div class="ph-top"><span class="word">Encore<b>XL</b></span><span class="pill sm">Today</span></div>
-    <div class="mini" style="margin-top:26px">Week 2 of 5 · Block one</div>
-    <div style="font:500 32px/1.08 var(--serif);margin:8px 0 10px">Welcome back. Your shoulder remembers.</div>
-    <p style="color:var(--stone);margin:0 0 16px;font-size:14px">"Hard on Tuesdays, properly rested on Wednesdays. Both are non-negotiable."</p>
-    <div class="card" style="margin-bottom:12px"><div class="mini">Today</div><h4>Lower body, easy on the knee</h4><p class="mono" style="font-size:12px">45 MIN · 5 EXERCISES</p></div>
-    <div class="coach" style="width:100%;margin-bottom:16px"><b>Alex Ferguson</b><small>Your coach</small></div>
-    <span class="pill" style="display:flex">Start session</span>
-    <span class="pin" style="right:-8px;top:18px">1</span>
-    <span class="pin" style="right:-8px;top:68px">2</span>
-    <span class="pin" style="right:-8px;top:91px">3</span>
-    <span class="pin" style="right:-8px;top:257px">4</span>
-    <span class="pin" style="right:-8px;top:342px">5</span>
-    <span class="pin" style="right:-8px;top:398px">6</span>
-   </div>
-   <div class="callouts" style="flex:1;min-width:220px;padding-top:12px">
-    <div><i>01</i>Wordmark and one pill. Nothing else in the header.</div>
-    <div><i>02</i>Tracked label in Stone. Mono for the numbers inside it.</div>
-    <div><i>03</i>Coach's line in Cormorant 32. Bone on Ink, 16.62:1.</div>
-    <div><i>04</i>Slate card, 16px radius, 18px padding. Title in Cormorant 28.</div>
-    <div><i>05</i>Coach chip: name in Cormorant, tagline in Stone.</div>
-    <div><i>06</i>Primary pill, 48px tall, Ink on Tango, 5.12:1.</div>
-   </div>
+<!-- VI VOICE -->
+<section id="voice" class="alt">
+ <div class="wrap">
+  <div class="eyebrow"><i>VI</i>Voice</div>
+  <h2>Wry, never <em>shaming.</em></h2>
+  <p class="lede">Informal and a bit funny, never corporate. It sounds like someone who has seen you at your best and still believes in you. The coach's own voice sits on top of this: tough or gentle, never cruel.</p>
+  <p class="quote" style="margin-bottom:16px">Your knees have opinions. <span>Your coach has a plan.</span></p>
+  <p class="quote" style="margin-bottom:16px;color:var(--stone)">Pick whose prime you want. We'll sort the rest.</p>
+  <p class="quote" style="color:var(--stone)">Welcome back. Your shoulder remembers.</p>
+  <div class="grid g2" style="margin-top:32px">
+   <div class="rule"><span class="k ok" style="color:var(--turq)">Say</span><p style="margin-top:12px;font:400 28px/1.25 var(--serif);color:var(--bone)">"That was a proper Tuesday. Rest tomorrow, and I mean properly."</p><p style="margin-top:12px;font:400 28px/1.25 var(--serif);color:var(--bone)">"Left knee flagged. We still train it, just not like that."</p></div>
+   <div class="rule"><span class="k">Don't say</span><p style="margin-top:12px;font:400 28px/1.25 var(--serif);color:var(--stone)">"Crush it!" "No pain, no gain." "At your age." "Unlock your potential." "Journey."</p></div>
+  </div>
+  <h3>Rules</h3>
+  <div class="grid g3">
+   <div class="rule"><span class="k">01</span><b>Short</b><p>Say it in a line, then stop.</p></div>
+   <div class="rule"><span class="k">02</span><b>No dashes mid-sentence</b><p>Full stop or comma. Dashes are for ranges and negatives only.</p></div>
+   <div class="rule"><span class="k">03</span><b>UK spelling and time</b><p>Programme, colour, training. Times are Europe/London.</p></div>
+   <div class="rule"><span class="k">04</span><b>Pain is taken seriously</b><p>A tough coach still stops a session when something hurts. That line is fixed and never rewritten by the coach.</p></div>
+   <div class="rule"><span class="k">05</span><b>Numbers, not adjectives</b><p>"Up 12 kg" beats "much stronger".</p></div>
+   <div class="rule"><span class="k">06</span><b>One question at a time</b><p>Onboarding never interrogates. Every answer visibly changes the plan.</p></div>
   </div>
  </div>
-</div>
+</section>
 
-<!-- 08 VARIANTS -->
-<div class="page">
- <div class="left">
-  <div class="sec">Template · variants</div>
-  <h1>Same layout, four moments</h1>
-  <p>The frame never moves. Only the headline, the card and the button change with what the athlete is doing.</p>
-  <ol class="rules">
-   <li><span><b>Today:</b> the game plan before a session.</span></li>
-   <li><span><b>In session:</b> one exercise at a time, numbers in mono.</span></li>
-   <li><span><b>Wrap-up:</b> how did it feel? Three answers, nothing more.</span></li>
-   <li><span><b>Block end:</b> a short progress story. This is the one place Turquoise takes a whole card.</span></li>
-  </ol>
-  <div class="foot">Encore40 · Brand guidelines v0.1</div>
- </div>
- <div class="right">
-  <div class="row c4" style="gap:12px;align-items:start">
-   <div class="phone" style="width:100%;padding:14px">
-    <div class="mini">Today</div>
-    <div style="font:500 26px/1.08 var(--serif);margin:6px 0 10px">Tuesday. Lower body.</div>
-    <div class="card" style="padding:12px"><p class="mono" style="font-size:11px">45 MIN · 5 EX</p><p style="margin-top:4px">Easy on the left knee.</p></div>
-    <span class="pill" style="display:flex;margin-top:12px;min-height:44px;padding:0 10px;font-size:12px">Start</span>
-    <p class="cap" style="text-align:center">Ink on Tango 5.12:1</p>
-   </div>
-   <div class="phone" style="width:100%;padding:14px">
-    <div class="mini">Exercise 3 of 5</div>
-    <div style="font:500 26px/1.08 var(--serif);margin:6px 0 10px">Goblet squat</div>
-    <div class="card" style="padding:12px"><p class="mono" style="font-size:20px;color:var(--bone)">4 × 6</p><p class="mono" style="font-size:11px;margin-top:4px">@ 24 KG · REST 90 S</p></div>
-    <span class="pill" style="display:flex;margin-top:12px;min-height:44px;padding:0 10px;font-size:12px">Set done</span>
-    <p class="cap" style="text-align:center">Bone on Slate 13.23:1</p>
-   </div>
-   <div class="phone" style="width:100%;padding:14px">
-    <div class="mini">How did it feel?</div>
-    <div style="font:500 26px/1.08 var(--serif);margin:6px 0 10px">Be honest. I can take it.</div>
-    <div style="display:grid;gap:6px"><span class="tag on" style="justify-content:center">About right</span><span class="tag" style="justify-content:center">Too heavy</span><span class="tag" style="justify-content:center">Too light</span><span class="tag warn" style="justify-content:center">It hurts</span></div>
-    <p class="cap" style="text-align:center">"It hurts" is Tango outline</p>
-   </div>
-   <div class="phone" style="width:100%;padding:14px">
-    <div class="mini" style="color:var(--turq)">Block one · done</div>
-    <div style="font:500 26px/1.08 var(--serif);margin:6px 0 10px">Five weeks. 14 sessions.</div>
-    <div class="card" style="padding:12px;background:var(--teal)"><p style="color:var(--bone)">Squat up 12 kg. The shoulder stayed quiet.</p></div>
-    <span class="pill s" style="display:flex;margin-top:12px;min-height:44px;padding:0 10px;font-size:12px">Build block two</span>
-    <p class="cap" style="text-align:center">Bone on Deep teal 5.13:1</p>
-   </div>
-  </div>
- </div>
-</div>
+<!-- VII COMPONENTS -->
+<section id="components">
+ <div class="wrap">
+  <div class="eyebrow"><i>VII</i>Components</div>
+  <h2>Pills, underlines <em>and slate.</em></h2>
+  <p class="lede">Buttons and inputs are 48px tall on every screen size. Pills for things you press, underlines for things you type, slate for things you read.</p>
 
-<!-- 09 COMPONENTS -->
-<div class="page">
- <div class="left">
-  <div class="sec">Components · core elements</div>
-  <h1>Core elements</h1>
-  <p>Buttons, tags, inputs and icons. Every spec fits in one line, and every control is 48px tall on every screen size.</p>
-  <ol class="rules">
-   <li><span><b>Buttons and inputs are 48px tall,</b> on every screen size.</span></li>
-   <li><span><b>Pills, not boxes.</b> Buttons and tags are fully rounded. Inputs are an underline.</span></li>
-   <li><span><b>Focus is a 2px Turquoise ring,</b> offset 3px, never removed.</span></li>
-   <li><span><b>Icons are 1.5px stroke,</b> round caps, Bone, 32px, never filled and never in colour.</span></li>
-  </ol>
-  <div class="foot">Encore40 · Brand guidelines v0.1</div>
- </div>
- <div class="right">
-  <div><div class="lab">Buttons · pill · 48px · Inter 600 14px</div>
-   <div style="display:flex;gap:16px;flex-wrap:wrap;align-items:center">
-    <div style="text-align:center"><span class="pill">Start</span><p class="cap">Default</p></div>
-    <div style="text-align:center"><span class="pill h">Start</span><p class="cap">Hover</p></div>
-    <div style="text-align:center"><span class="pill pr">Start</span><p class="cap">Pressed</p></div>
-    <div style="text-align:center"><span class="pill f">Start</span><p class="cap">Focus</p></div>
-    <div style="text-align:center"><span class="pill d">Start</span><p class="cap">Disabled</p></div>
-    <div style="text-align:center"><span class="pill s">Swap coach</span><p class="cap">Secondary</p></div>
-   </div></div>
-  <div><div class="lab">Tags · pill · 32px</div>
-   <div style="display:flex;gap:8px;flex-wrap:wrap">
-    <span class="tag">Tennis</span><span class="tag on">Selected</span><span class="tag">Left knee</span><span class="tag">45 min</span><span class="tag done">Done</span><span class="tag warn">It hurts</span>
-   </div>
-   <p class="cap">Done is Turquoise. "It hurts" is Tango outline, because it needs your eye, not because anything went wrong.</p></div>
-  <div><div class="lab">Inputs · underline · 48px</div>
-   <div class="row c3" style="gap:24px">
-    <div><input class="field" placeholder="Kobe, Federer, Beckham" aria-label="Default input"><p class="cap">Default</p></div>
-    <div><input class="field fo" value="Kobe" aria-label="Focused input"><p class="cap">Focus</p></div>
-    <div><input class="field er" value="Hmm" aria-label="Error input"><p class="cap">Needs a look</p></div>
-   </div></div>
-  <div><div class="lab">Icons · 32px · 1.5px stroke</div>
-   <div class="icons">
-    <figure><svg viewBox="0 0 32 32"><path d="M6 12v8M26 12v8M10 8v16M22 8v16M10 16h12"/></svg>Lift</figure>
-    <figure><svg viewBox="0 0 32 32"><circle cx="13" cy="13" r="8"/><path d="M19 19l8 8"/></svg>Tennis</figure>
-    <figure><svg viewBox="0 0 32 32"><path d="M16 4v24M8 10c0 4 8 4 8 8s-8 4-8 8M24 10c0 4-8 4-8 8"/></svg>Mobility</figure>
-    <figure><svg viewBox="0 0 32 32"><path d="M16 27C8 21 5 16 5 12a6 6 0 0 1 11-3 6 6 0 0 1 11 3c0 4-3 9-11 15z"/></svg>Rehab</figure>
-    <figure><svg viewBox="0 0 32 32"><path d="M6 17l6 6 14-14"/></svg>Done</figure>
-    <figure><svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="11"/><path d="M16 9v7l5 3"/></svg>Rest</figure>
-   </div></div>
- </div>
-</div>
+  <h3>Buttons · pill · 48px · Inter 600 14px</h3>
+  <div style="display:flex;gap:24px;flex-wrap:wrap;align-items:flex-start">
+   <div style="text-align:center"><span class="pill">Start session</span><p class="cap">Default</p></div>
+   <div style="text-align:center"><span class="pill h">Start session</span><p class="cap">Hover</p></div>
+   <div style="text-align:center"><span class="pill pr">Start session</span><p class="cap">Pressed</p></div>
+   <div style="text-align:center"><span class="pill f">Start session</span><p class="cap">Focus</p></div>
+   <div style="text-align:center"><span class="pill d">Start session</span><p class="cap">Disabled</p></div>
+   <div style="text-align:center"><span class="pill s">Swap coach</span><p class="cap">Secondary</p></div>
+  </div>
+  <p class="small" style="margin-top:16px">One primary a screen. Ink text on Tango, never Bone. Focus is a 2px Turquoise ring offset 3px and is never removed.</p>
 
-<!-- 10 CARDS -->
-<div class="page">
- <div class="left">
-  <div class="sec">Components · cards</div>
-  <h1>Cards</h1>
-  <p>Cards are where the coach shows its work: today, the focus split, the coach chip and the injury note. Slate, soft corners, one idea each.</p>
-  <ol class="rules">
-   <li><span><b>Slate, 16px radius,</b> 18 to 24px padding, no shadow and no border.</span></li>
-   <li><span><b>A tracked label,</b> then a serif title, then one line of Stone.</span></li>
-   <li><span><b>Numbers are mono.</b> The text chart is mono too, with a caption.</span></li>
-   <li><span><b>Injuries are flagged, not shouted.</b> A Tango tag and a plain sentence.</span></li>
-  </ol>
-  <div class="foot">Encore40 · Brand guidelines v0.1</div>
- </div>
- <div class="right">
-  <div class="row c2" style="align-items:start">
-   <div class="card" style="position:relative">
-    <div class="mini">Today · Thu</div>
-    <h4>Lower body, easy on the knee</h4>
-    <p class="mono" style="font-size:12px;margin-bottom:12px">45 MIN · 5 EXERCISES</p>
-    <span class="tag warn">Left knee</span> <span class="tag">Tennis</span>
-    <span class="pin" style="left:-10px;top:12px">1</span><span class="pin" style="left:-10px;top:56px">2</span><span class="pin" style="left:-10px;top:140px">3</span>
-   </div>
-   <div class="callouts" style="padding-top:8px">
-    <div><i>01</i>Label: Inter 10px, tracked, Stone.</div>
-    <div><i>02</i>Title: Cormorant 28, Bone.</div>
-    <div><i>03</i>Tags for the body part and the sport.</div>
-   </div>
+  <h3>Tags · pill · 32px</h3>
+  <div><span class="tag">Tennis</span><span class="tag on">Selected</span><span class="tag">Left knee</span><span class="tag">45 min</span><span class="tag done">Done</span><span class="tag warn">It hurts</span></div>
+  <p class="small">"It hurts" is a Tango outline because it needs your eye, not because anything went wrong.</p>
+
+  <h3>Inputs · underline · 48px</h3>
+  <div class="grid g3">
+   <div><input class="field" placeholder="Kobe, Federer, Beckham" aria-label="Default"><p class="small">Default</p></div>
+   <div><input class="field fo" value="Kobe" aria-label="Focused"><p class="small">Focus</p></div>
+   <div><input class="field er" value="Hmm" aria-label="Needs a look"><p class="small">Needs a look</p></div>
   </div>
-  <div class="card">
-   <div class="mini">Focus this block</div>
-   <pre class="chart" style="margin-top:12px">Tennis fitness   <span class="t">██████████</span>████  42%
-Strength         <span class="t">███████</span>███████  32%
-Mobility         ███████████   18%
-Rehab (L knee)   <span class="u">████</span>           8%</pre>
-   <p class="cap">A judgement call, not a measured ratio.</p>
+
+  <h3>Icons · 1.5px stroke · round caps · Bone</h3>
+  <div class="icons">
+   <figure><svg viewBox="0 0 32 32"><path d="M6 12v8M26 12v8M10 8v16M22 8v16M10 16h12"/></svg>Lift</figure>
+   <figure><svg viewBox="0 0 32 32"><circle cx="13" cy="13" r="8"/><path d="M19 19l8 8"/></svg>Tennis</figure>
+   <figure><svg viewBox="0 0 32 32"><path d="M16 4v24M8 10c0 4 8 4 8 8s-8 4-8 8M24 10c0 4-8 4-8 8"/></svg>Mobility</figure>
+   <figure><svg viewBox="0 0 32 32"><path d="M16 27C8 21 5 16 5 12a6 6 0 0 1 11-3 6 6 0 0 1 11 3c0 4-3 9-11 15z"/></svg>Rehab</figure>
+   <figure><svg viewBox="0 0 32 32"><path d="M6 17l6 6 14-14"/></svg>Done</figure>
+   <figure><svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="11"/><path d="M16 9v7l5 3"/></svg>Rest</figure>
   </div>
-  <div class="row c2" style="align-items:start">
-   <div class="card"><div class="mini">Memory</div><h4>The shoulder</h4><p>Strained 2019, serving. We keep overhead light and warm up the cuff first.</p></div>
+  <p class="small" style="margin-top:12px">Never filled, never coloured, never emoji.</p>
+
+  <h3>Cards · slate · 16px radius · no shadow</h3>
+  <div class="grid g3">
+   <div class="card"><div class="mini">Today · Thu</div><h4>Lower body, easy on the knee</h4><p class="mono" style="font-size:12px;margin-bottom:14px;letter-spacing:.06em">45 MIN · 5 EXERCISES</p><span class="tag warn">Left knee</span><span class="tag">Tennis</span></div>
+   <div class="card"><div class="mini">Memory</div><h4>The shoulder</h4><p>Strained in 2019, serving. We keep overhead light and warm the cuff up first.</p></div>
    <div class="card" style="background:var(--teal)"><div class="mini" style="color:var(--bone)">Done</div><h4>Block one</h4><p style="color:var(--bone)">14 sessions, no missed Thursdays.</p></div>
   </div>
- </div>
-</div>
 
-<!-- 11 PAGE PATTERNS -->
-<div class="page">
- <div class="left">
-  <div class="sec">Components · page patterns</div>
-  <h1>Page patterns</h1>
-  <p>Navigation, a content block and the footer, put together. This is the shape of the landing page.</p>
-  <ol class="rules">
-   <li><span><b>Nav:</b> wordmark left, tiny tracked links, one pill. At phone width the links disappear and the pill stays.</span></li>
-   <li><span><b>Content blocks</b> alternate Ink and Graphite and never put two Tango things side by side.</span></li>
-   <li><span><b>The five coaches</b> sit as chips in a row that wraps. Alex Ferguson is first, because he is the default.</span></li>
-   <li><span><b>Footer:</b> Ink, Stone text, the club line and nothing else.</span></li>
-  </ol>
-  <div class="foot">Encore40 · Brand guidelines v0.1</div>
+  <h3>Text chart · the focus split</h3>
+  <div class="card"><div class="mini" style="margin-bottom:16px">Focus this block</div><pre class="chart">Tennis fitness   <span class="t">██████████</span>████  42%
+Strength         <span class="t">███████</span>███████  32%
+Mobility         ███████████   18%
+Rehab (L knee)   <span class="u">████</span>           8%</pre><p class="small" style="margin-top:16px">A judgement call, not a measured ratio. Always captioned.</p></div>
  </div>
- <div class="right">
-  <div class="nav"><span class="word">Encore<b>XL</b></span><nav><a href="#">How it works</a><a href="#">Coaches</a><a href="#">Build log</a></nav><span class="pill sm">Launch</span></div>
-  <div style="background:var(--graphite);border:1px solid var(--line);padding:32px 24px">
+</section>
+
+<!-- VIII SCREENS -->
+<section id="screens" class="alt">
+ <div class="wrap">
+  <div class="eyebrow"><i>VIII</i>Screens</div>
+  <h2>One frame, <em>four moments.</em></h2>
+  <p class="lede">Wordmark top left, one pill top right, a tracked label, a serif headline, a slate card, one orange button. The frame never moves. Only the words change.</p>
+  <div class="phones">
+   <div><div class="phone">
+    <div class="ptop"><span class="word">Encore<b>XL</b></span><span class="pill sm">Today</span></div>
+    <div class="mini" style="margin-top:28px">Week 2 of 5 · Block one</div>
+    <h5>Welcome back. Your shoulder remembers.</h5>
+    <p style="color:var(--stone);font-size:14px;margin:0 0 16px">"Hard on Tuesdays, properly rested on Wednesdays. Both are non-negotiable."</p>
+    <div class="card"><div class="mini">Today</div><h4>Lower body, easy on the knee</h4><p class="mono" style="font-size:11px">45 MIN · 5 EXERCISES</p></div>
+    <span class="pill" style="display:flex">Start session</span>
+   </div><p class="cap">The reveal · game plan</p></div>
+   <div><div class="phone">
+    <div class="ptop"><span class="word">Encore<b>XL</b></span><span class="pill sm s">Pause</span></div>
+    <div class="mini" style="margin-top:28px">Exercise 3 of 5</div>
+    <h5>Goblet squat</h5>
+    <div class="card"><div class="mono" style="font-size:40px;line-height:1.1">4 × 6</div><p class="mono" style="font-size:12px;margin-top:6px">@ 24 KG · REST 90 S</p></div>
+    <div class="card" style="padding:12px 16px"><p>Ferguson: "Slow down. Three seconds on the way down."</p></div>
+    <span class="pill" style="display:flex">Set done</span>
+   </div><p class="cap">In session</p></div>
+   <div><div class="phone">
+    <div class="ptop"><span class="word">Encore<b>XL</b></span></div>
+    <div class="mini" style="margin-top:28px">How did it feel?</div>
+    <h5>Be honest. I can take it.</h5>
+    <div style="display:grid;gap:8px"><span class="tag on" style="justify-content:center;height:48px;margin:0">About right</span><span class="tag" style="justify-content:center;height:48px;margin:0">Too heavy</span><span class="tag" style="justify-content:center;height:48px;margin:0">Too light</span><span class="tag warn" style="justify-content:center;height:48px;margin:0">It hurts</span></div>
+   </div><p class="cap">Wrap-up · one per workout</p></div>
+   <div><div class="phone">
+    <div class="ptop"><span class="word">Encore<b>XL</b></span><span class="pill sm s">Share</span></div>
+    <div class="mini" style="margin-top:28px;color:var(--turq)">Block one · done</div>
+    <h5>Five weeks. 14 sessions.</h5>
+    <div class="card" style="background:var(--teal)"><p style="color:var(--bone);font-size:15px">Squat up 12 kg. The shoulder stayed quiet. We start block two on Monday.</p></div>
+    <span class="pill s" style="display:flex">Build block two</span>
+   </div><p class="cap">Block end · progress story</p></div>
+  </div>
+
+  <h3>The site</h3>
+  <div class="site-nav"><span class="word">Encore<b>XL</b></span><nav><a href="#">How it works</a><a href="#">Coaches</a><a href="#">Build log</a></nav><span class="pill sm">Launch</span></div>
+  <div class="demo" style="margin-top:-1px;padding:clamp(32px,6vw,80px) clamp(20px,4vw,56px)">
    <div class="mini">Whose prime?</div>
-   <div style="font:500 52px/1.02 var(--serif);margin:10px 0 12px;max-width:620px">Pick whose prime you want. We'll sort the rest.</div>
-   <p style="color:var(--stone);max-width:520px;margin:0 0 20px">Tell the coach who you'd train like. We build the whole block around them, then ask about the knee.</p>
+   <div style="font:500 clamp(44px,7vw,104px)/.98 var(--serif);margin:14px 0 20px;max-width:12ch;letter-spacing:-.015em">Pick whose prime you want.</div>
+   <p style="color:var(--stone);max-width:480px;margin:0 0 28px">Tell the coach who you'd train like. We build the whole block around them, then ask about the knee.</p>
    <span class="pill">Launch Encore40</span>
   </div>
-  <div>
-   <div class="lab">Coach chips</div>
-   <div style="display:flex;gap:12px;flex-wrap:wrap">
-    <div class="coach" style="outline:1px solid var(--bone)"><b>Alex Ferguson</b><small>Demanding, with deep warmth</small></div>
-    <div class="coach"><b>David Goggins</b><small>Toughest man on the planet</small></div>
-    <div class="coach"><b>Phil Jackson</b><small>The Zen master</small></div>
-    <div class="coach"><b>Arsène Wenger</b><small>The Professor</small></div>
-    <div class="coach"><b>Encore40</b><small>Changes with you</small></div>
-   </div>
-  </div>
-  <div style="background:var(--ink);border:1px solid var(--line);padding:20px;color:var(--stone);font-size:13px;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap"><span>Encore40. A private club for comebacks.</span><span class="mono" style="font-size:11px">40 FOR 40 · DAY 24</span></div>
+  <p class="small" style="margin-top:12px">Links collapse at phone width and the pill stays. Sections alternate Ink and Graphite and never put two Tango things side by side. Footer: Ink, Stone text, the club line and nothing else.</p>
  </div>
-</div>
+</section>
 
-<!-- 12 VOICE + MARK -->
-<div class="page">
- <div class="left">
-  <div class="sec">Voice and mark</div>
-  <h1>How we sound</h1>
-  <p>Informal and funny, never corporate. The coach talks like a person who has seen you at your best and still believes in you.</p>
-  <ol class="rules">
-   <li><span><b>Wry, never shaming.</b> Nobody here is declining.</span></li>
-   <li><span><b>Short.</b> Say it in a line, then stop.</span></li>
-   <li><span><b>No dashes mid-sentence.</b> Use a full stop or a comma instead.</span></li>
-   <li><span><b>Motion is slow fades only,</b> and nothing moves for people who asked it not to.</span></li>
-  </ol>
-  <div class="foot">Encore40 · Brand guidelines v0.1</div>
- </div>
- <div class="right">
-  <div style="font:500 44px/1.12 var(--serif)">Your knees have opinions. Your coach has a plan.</div>
-  <div style="font:500 44px/1.12 var(--serif);color:var(--stone)">Pick whose prime you want. We'll sort the rest.</div>
-  <div style="font:500 44px/1.12 var(--serif);color:var(--stone)">Welcome back. Your shoulder remembers.</div>
-  <div class="row c2" style="margin-top:8px">
-   <div><div class="lab">Say</div><p style="color:var(--stone);margin:0">"That was a proper Tuesday. Rest tomorrow, and I mean properly."</p></div>
-   <div><div class="lab">Don't say</div><p style="color:var(--stone);margin:0">"Crush it!" "No pain, no gain." "At your age." "Leverage your potential."</p></div>
-  </div>
-  <div class="card" style="text-align:center;padding:48px 16px;margin-top:auto">
-   <div class="mini">The mark</div>
-   <div style="font:500 clamp(40px,8vw,84px)/1 var(--serif);letter-spacing:.2em;text-transform:uppercase;margin:12px 0">Encore <span style="color:var(--tango)">XL</span></div>
-   <p style="margin:0 auto;max-width:480px">Encore XL: 40 in Roman numerals. Cormorant caps, 0.2em tracking, XL in Tango. Lockup layout and an app icon are still open.</p>
+<!-- IX MOTION -->
+<section id="motion">
+ <div class="wrap">
+  <div class="eyebrow"><i>IX</i>Motion and access</div>
+  <h2>Slow fades, <em>nothing more.</em></h2>
+  <div class="grid g3" style="margin-top:56px">
+   <div class="rule"><span class="k">Motion</span><b>Fade, 600 to 1000ms</b><p>Content fades in. Nothing slides, bounces, springs or parallaxes. With reduced motion on, nothing moves at all.</p></div>
+   <div class="rule"><span class="k">Targets</span><b>48px</b><p>Every button and input, on every screen size. 390px wide with no horizontal scroll.</p></div>
+   <div class="rule"><span class="k">Focus</span><b>Turquoise ring</b><p>2px, offset 3px, on every control. Keyboard first, always visible.</p></div>
+   <div class="rule"><span class="k">Text</span><b>4.5 to 1 minimum</b><p>Body text 4.5:1, large text 3:1. The ratios are on this page and checked, not assumed.</p></div>
+   <div class="rule"><span class="k">Mode</span><b>Dark only</b><p>There is no light mode. The room is dark.</p></div>
+   <div class="rule"><span class="k">Language</span><b>UK English</b><p>Times in Europe/London. Text only for now: no voice models.</p></div>
   </div>
  </div>
-</div>
+</section>
 
-<!-- 13 OPEN -->
-<div class="page">
- <div class="left">
-  <div class="sec">Still open</div>
-  <h1>Questions for the team</h1>
-  <p>Decided on 3 December: direction, palette, type and the mark. These are not.</p>
-  <div class="foot">Encore40 · Brand guidelines v0.1</div>
+<!-- X COACHES -->
+<section id="coaches" class="alt">
+ <div class="wrap">
+  <div class="eyebrow"><i>X</i>The coaches</div>
+  <h2>Five voices, <em>one club.</em></h2>
+  <p class="lede">The athlete picks the coach. The idol only sets the programme, so you can train like Kobe and be coached by Ferguson. Coaches change tone, never load or safety. Anyone who skips the question gets Alex Ferguson.</p>
+  <div class="grid g5">
+   <div class="coach def"><b>Alex Ferguson</b><small>A demanding disciplinarian with deep paternal warmth</small><p>The default. High standards, then a hand on the shoulder.</p></div>
+   <div class="coach"><b>David Goggins</b><small>Toughest man on the planet</small><p>Blunt and loud, and still stops when it hurts.</p></div>
+   <div class="coach"><b>Phil Jackson</b><small>The Zen master</small><p>Calm, spare, asks the question instead of giving the order.</p></div>
+   <div class="coach"><b>Arsène Wenger</b><small>The Professor</small><p>Train smart, recover properly, measure what changes.</p></div>
+   <div class="coach"><b>Encore40</b><small>Changes with you</small><p>Neutral at first, then learns how you like to be coached.</p></div>
+  </div>
+  <p class="small" style="margin-top:24px">Each coach gets a name, a tagline and a short card in <span class="mono">harness/coaches/</span>. A tint per coach is still open.</p>
  </div>
- <div class="right">
-  <table class="tbl">
+</section>
+
+<!-- XI OPEN -->
+<section id="open">
+ <div class="wrap">
+  <div class="eyebrow"><i>XI</i>Still open</div>
+  <h2>Not decided <em>yet.</em></h2>
+  <div class="tw" style="margin-top:56px"><table>
    <tr><th>Question</th><th>Where it stands</th></tr>
    <tr><td>Final accent</td><td>Tango with Turquoise for done, as shown. A teal-led version is the alternative.</td></tr>
-   <tr><td>Encore XL lockup</td><td>Wordmark layout and an app icon are not drawn yet.</td></tr>
-   <tr><td>Photography</td><td>Whether we use any. Tone studies only, for now.</td></tr>
+   <tr><td>Short mark</td><td>E and XL for avatars and the app icon is not drawn.</td></tr>
+   <tr><td>Photography</td><td>Whether we use any at all. Tone studies only for now.</td></tr>
    <tr><td>Coach tints</td><td>A faint tint per coach inside the coach chip, or one look for all five.</td></tr>
    <tr><td>Opening music</td><td>A stretch goal. Ignore it for now.</td></tr>
-  </table>
-  <div class="note">Source of truth: brand/brand.json and brand/tokens.css. Read brand.json before building any UI or writing anything users will see.</div>
+  </table></div>
+  <p class="small" style="margin-top:32px">Source of truth: <span class="mono">brand/brand.json</span> and <span class="mono">brand/tokens.css</span>. Read brand.json before building any UI or writing anything users will see.</p>
  </div>
-</div>
+</section>
 
-</div>
 </body>
 </html>

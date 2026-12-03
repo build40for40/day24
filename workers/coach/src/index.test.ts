@@ -93,6 +93,14 @@ describe("MCP discovery", () => {
     expect(response.headers.get("WWW-Authenticate")).toContain(`resource_metadata="${metadataUrl}"`);
   });
 
+  it("shows a browser the landing page at the bare host and under build40for40.com/encorexl/", async () => {
+    for (const url of [`${MCP_ORIGIN}/`, "https://build40for40.com/encorexl/"]) {
+      const response = await exports.default.fetch(url, { headers: { Accept: "text/html" } });
+      expect(response.status).toBe(200);
+      expect(await response.text()).toContain("https://encorexl.build40for40.com/mcp");
+    }
+  });
+
   it("answers MCP calls sent to the bare host", async () => {
     const headers = { Host: new URL(MCP_ORIGIN).host, "Content-Type": "application/json", Accept: "application/json, text/event-stream" };
     const body = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list", params: {} });
