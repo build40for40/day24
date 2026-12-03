@@ -19,7 +19,7 @@ import {
   renderWeekGlance,
   renderWorkout,
   renderWorkoutLine,
-  searchableWorkouts,
+  trainingDocuments,
   updateWorkout,
   workoutsOn,
 } from "./training";
@@ -458,17 +458,49 @@ describe("getHistory", () => {
   });
 });
 
-describe("searchableWorkouts", () => {
-  it("gives recall every workout with notes, feedback or set notes", async () => {
+describe("trainingDocuments", () => {
+  it("gives recall every workout with notes, feedback, set notes or item notes", async () => {
     await withSql((sql) => {
       const { week } = plan(sql);
       ok(updateWorkout(sql, { workout_id: titled(week, "Fake upper body").id, notes: "Fake coach note" }, [], NOW));
       const legs = titled(week, "Fake lower body");
       ok(logWorkout(sql, { workout_id: legs.id, feedback: "Fake knee twinge", sets: [{ item_id: legs.items[0].id, reps: 5, note: "Fake set note" }] }, NOW));
-      const notes = searchableWorkouts(sql);
-      expect(notes.map((n) => n.path)).toEqual([`workout ${titled(week, "Fake upper body").id}, 2026-12-05 Fake upper body`, `workout ${legs.id}, 2026-12-01 Fake lower body`]);
-      expect(notes[1].body).toContain("Feedback: Fake knee twinge");
-      expect(notes[1].body).toContain("set 1: Fake set note");
+      const serve = titled(week, "Fake serve practice");
+      ok(updateWorkout(sql, { workout_id: serve.id, swaps: [{ item_id: serve.items[0].id, exercise_slug: "tennis-serve-practice", reason: "Fake swap reason" }] }, [], NOW));
+      const workouts = trainingDocuments(sql).filter((doc) => doc.source === "workout");
+      expect(workouts.map((doc) => doc.ref)).toEqual([
+        `workout ${titled(week, "Fake upper body").id}, 2026-12-05 Fake upper body`,
+        `workout ${serve.id}, 2026-12-03 Fake serve practice`,
+        `workout ${legs.id}, 2026-12-01 Fake lower body`,
+      ]);
+      expect(workouts[1].text).toContain("Fake swap reason");
+      expect(workouts[2].text).toContain("Feedback: Fake knee twinge");
+      expect(workouts[2].text).toContain("set 1: Fake set note");
+    });
+  });
+
+  it("keeps the recall index in step with every plan, edit, log and re-plan", async () => {
+    await withSql((sql) => {
+      const indexed = () =>
+        sql.exec<{ source: string; key: string; ref: string; text: string }>("SELECT source, key, ref, text FROM recall_index WHERE source != 'note' ORDER BY source, key").toArray();
+      const built = () =>
+        trainingDocuments(sql)
+          .map(({ source, key, ref, text }) => ({ source, key, ref, text }))
+          .sort((a, b) => a.source.localeCompare(b.source) || a.key.localeCompare(b.key));
+      const { week } = plan(sql);
+      expect(indexed().map((row) => row.source)).toEqual(["program", "week"]);
+      const upper = titled(week, "Fake upper body");
+      ok(updateWorkout(sql, { workout_id: upper.id, notes: "Fake coach note" }, [], NOW));
+      ok(logWorkout(sql, { kind: "tennis", title: "Fake hit", date: "2026-12-02", feedback: "Fake forehand felt loose" }, NOW));
+      const legs = titled(week, "Fake lower body");
+      ok(logSet(sql, { item_id: legs.items[0].id, reps: 5, load_kg: 80, note: "Fake grind" }, NOW));
+      expect(indexed()).toEqual(built());
+      expect(indexed().filter((row) => row.source === "workout")).toHaveLength(3);
+      plan(sql, { program_title: "Fake second block", program_goal: "Fake new goal", focus: "Fake new focus", workouts: [] });
+      expect(indexed()).toEqual(built());
+      expect(indexed().some((row) => row.key === upper.id)).toBe(false);
+      const programs = indexed().filter((row) => row.source === "program").map((row) => row.text).sort();
+      expect(programs).toEqual([expect.stringContaining("Ended: 2026-11-30"), "Goal: Fake new goal\nStarted: 2026-11-30"]);
     });
   });
 });

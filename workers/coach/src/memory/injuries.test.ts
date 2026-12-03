@@ -75,6 +75,15 @@ describe("updateInjury", () => {
     expect(result.nothing).toMatchObject({ error: "nothing_to_change" });
     expect(result.missing).toMatchObject({ error: "injury_not_found" });
   });
+
+  it("keeps the injury's recall document up to date", async () => {
+    const indexed = await withSql((sql) => {
+      const { id } = logInjury(sql, fakeInjury(), NOW);
+      ok(updateInjury(sql, { injury_id: id, title: "Fake right knee", rehab: "Fake wall sits" }, NOW));
+      return sql.exec<{ key: string; ref: string; text: string }>("SELECT key, ref, text FROM recall_index WHERE source = 'injury'").toArray();
+    });
+    expect(indexed).toEqual([{ key: expect.stringMatching(/^in_/), ref: `injury ${indexed[0].key}: Fake right knee`, text: expect.stringContaining("Rehab: Fake wall sits") }]);
+  });
 });
 
 describe("listInjuries", () => {

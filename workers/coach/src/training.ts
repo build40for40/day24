@@ -17,7 +17,6 @@ import {
   type PrescriptionInput,
   type Program,
   type ProgramStatus,
-  type SearchableNote,
   type SetInput,
   type SetLog,
   type UpdateWorkoutInput,
@@ -30,6 +29,8 @@ import {
   type WorkoutView,
 } from "./contract";
 import { newId } from "./ids";
+import type { RecallDocument } from "./memory/documents";
+import { syncDocument } from "./memory/recall-fts";
 import { addDays, londonDate, londonTime, shortDay, weekDates, weekStartOf } from "./time";
 
 type ProgramRow = { id: string; title: string; goal: string; status: string; started_on: string; ended_on: string | null };
@@ -282,12 +283,14 @@ function programFor(sql: SqlStorage, input: PlanWeekInput, weekStart: string, at
   if (keep) {
     if (input.program_goal !== undefined) sql.exec("UPDATE programs SET goal = ?, updated_at = ? WHERE id = ?", input.program_goal, at, keep.id);
     if (keep.started_on > weekStart) sql.exec("UPDATE programs SET started_on = ?, updated_at = ? WHERE id = ?", weekStart, at, keep.id);
+    reindexProgram(sql, keep.id);
     return keep.id;
   }
   if (!title) return coachError("program_required", "There's no program yet. Send program_title, and program_goal, to start one.");
   if (active) {
     const endedOn = [addDays(weekStart, -1), active.started_on].sort().at(-1)!;
     sql.exec("UPDATE programs SET status = 'ended', ended_on = ?, updated_at = ? WHERE id = ?", endedOn, at, active.id);
+    reindexProgram(sql, active.id);
   }
   const id = newId("pg");
   sql.exec(
@@ -299,6 +302,7 @@ function programFor(sql: SqlStorage, input: PlanWeekInput, weekStart: string, at
     at,
     at,
   );
+  reindexProgram(sql, id);
   return id;
 }
 
@@ -330,12 +334,14 @@ export function planWeek(sql: SqlStorage, input: PlanWeekInput, injuries: Injury
     at,
     input.focus ?? null,
   );
+  reindexWeek(sql, weekStart);
 
   const replaced = sql.exec<{ id: string }>("SELECT id FROM workouts WHERE week_start = ? AND status = 'planned'", weekStart).toArray();
   for (const { id } of replaced) {
     sql.exec("DELETE FROM workout_items WHERE workout_id = ?", id);
     sql.exec("DELETE FROM set_logs WHERE workout_id = ?", id);
     sql.exec("DELETE FROM workouts WHERE id = ?", id);
+    reindexWorkout(sql, id);
   }
   const kept = sql.exec<{ count: number }>("SELECT COUNT(*) AS count FROM workouts WHERE week_start = ?", weekStart).one().count;
 
@@ -358,6 +364,7 @@ export function planWeek(sql: SqlStorage, input: PlanWeekInput, injuries: Injury
       at,
     );
     insertItems(sql, id, workout.items ?? []);
+    reindexWorkout(sql, id);
   }
 
   return { week: getWeek(sql, weekStart)!, warnings: warningsFor(plannedExercises(sql, weekStart), injuries), replaced: replaced.length, kept };
@@ -408,6 +415,7 @@ export function updateWorkout(sql: SqlStorage, input: UpdateWorkoutInput, injuri
     const note = [`Swapped from ${name(old.exercise_slug)}: ${stripFullStop(swap.reason)}.`, old.note].filter(Boolean).join(" ");
     sql.exec("UPDATE workout_items SET exercise_slug = ?, note = ? WHERE id = ?", swap.exercise_slug, note, swap.item_id);
   }
+  reindexWorkout(sql, row.id);
 
   const workout = getWorkout(sql, row.id)!;
   return { workout, warnings: workout.status === "planned" ? warningsFor(plannedFrom(sql, [workout]), injuries) : [] };
@@ -533,6 +541,7 @@ export function logWorkout(sql: SqlStorage, input: LogWorkoutInput, now: Date): 
     for (const set of sets) insertSet(sql, id, set, at);
   }
   markLogged(sql, id, now);
+  reindexWorkout(sql, id);
   return getWorkout(sql, id)!;
 }
 
@@ -555,6 +564,7 @@ export function logSet(sql: SqlStorage, input: LogSetInput, now: Date): LogSetRe
   moveTo(sql, workoutId, row.date, notAfter(row.date, londonDate(now)), at);
   sql.exec("UPDATE workouts SET status = 'done' WHERE id = ?", workoutId);
   markLogged(sql, workoutId, now);
+  reindexWorkout(sql, workoutId);
   const workout = getWorkout(sql, workoutId)!;
   return { set: workout.sets.find((set) => set.id === setId)!, workout, planned_sets: item?.sets ?? null };
 }
@@ -638,20 +648,45 @@ export function getHistory(sql: SqlStorage, query: HistoryQuery, now: Date): His
   return { kind: "workouts", from, to, workouts };
 }
 
-export function searchableWorkouts(sql: SqlStorage): SearchableNote[] {
+const HAS_TEXT = `(notes != '' OR feedback != ''
+  OR EXISTS (SELECT 1 FROM set_logs s WHERE s.workout_id = w.id AND s.note != '')
+  OR EXISTS (SELECT 1 FROM workout_items i WHERE i.workout_id = w.id AND i.note != ''))`;
+
+/** A workout as recall searches it, or null when it has no notes, feedback, set notes or item notes to search. */
+export function workoutDocument(sql: SqlStorage, id: string, name = namer(sql)): RecallDocument | null {
+  const row = sql.exec<{ date: string; title: string; notes: string; feedback: string }>(`SELECT date, title, notes, feedback FROM workouts w WHERE id = ? AND ${HAS_TEXT}`, id).toArray()[0];
+  if (!row) return null;
+  const setNotes = setRows(sql, "workout_id = ? AND note != ''", id).map((set) => `${name(set.exercise_slug)}, set ${set.set_number}: ${set.note}`);
+  const itemNotes = itemRows(sql, id).flatMap((item) => (item.note ? [`${name(item.exercise_slug)}: ${item.note}`] : []));
+  const text = [row.title, row.notes && `Notes: ${row.notes}`, row.feedback && `Feedback: ${row.feedback}`, ...setNotes, ...itemNotes].filter(Boolean).join("\n");
+  return { source: "workout", key: id, ref: `workout ${id}, ${row.date} ${row.title}`, text };
+}
+
+export function programDocument(sql: SqlStorage, id: string): RecallDocument | null {
+  const program = programById(sql, id);
+  if (!program) return null;
+  const fields = [program.goal && `Goal: ${program.goal}`, `Started: ${program.started_on}`, program.ended_on && `Ended: ${program.ended_on}`];
+  return { source: "program", key: id, ref: `program ${id}: ${program.title}`, text: fields.filter(Boolean).join("\n") };
+}
+
+export function weekDocument(sql: SqlStorage, weekStart: string): RecallDocument | null {
+  const focus = sql.exec<{ focus: string }>("SELECT focus FROM weeks WHERE week_start = ?", weekStart).toArray()[0]?.focus;
+  return focus ? { source: "week", key: weekStart, ref: `week of ${weekStart}`, text: `Focus: ${focus}` } : null;
+}
+
+const reindexWorkout = (sql: SqlStorage, id: string) => syncDocument(sql, "workout", id, workoutDocument(sql, id));
+const reindexProgram = (sql: SqlStorage, id: string) => syncDocument(sql, "program", id, programDocument(sql, id));
+const reindexWeek = (sql: SqlStorage, weekStart: string) => syncDocument(sql, "week", weekStart, weekDocument(sql, weekStart));
+
+/** Every program, week with a focus and workout with something to search, for recall. */
+export function trainingDocuments(sql: SqlStorage): RecallDocument[] {
   const name = namer(sql);
-  const rows = sql
-    .exec<{ id: string; date: string; title: string; notes: string; feedback: string }>(
-      `SELECT id, date, title, notes, feedback FROM workouts w
-       WHERE notes != '' OR feedback != '' OR EXISTS (SELECT 1 FROM set_logs s WHERE s.workout_id = w.id AND s.note != '')
-       ORDER BY date DESC, position DESC`,
-    )
-    .toArray();
-  return rows.map((row) => {
-    const setNotes = setRows(sql, "workout_id = ? AND note != ''", row.id).map((set) => `${name(set.exercise_slug)}, set ${set.set_number}: ${set.note}`);
-    const body = [row.title, row.notes && `Notes: ${row.notes}`, row.feedback && `Feedback: ${row.feedback}`, ...setNotes].filter(Boolean).join("\n");
-    return { path: `workout ${row.id}, ${row.date} ${row.title}`, body };
-  });
+  const keys = (query: string) => sql.exec<{ key: string }>(query).toArray().map((row) => row.key);
+  return [
+    ...keys("SELECT id AS key FROM programs ORDER BY started_on DESC").map((id) => programDocument(sql, id)),
+    ...keys("SELECT week_start AS key FROM weeks WHERE focus != '' ORDER BY week_start DESC").map((weekStart) => weekDocument(sql, weekStart)),
+    ...keys(`SELECT id AS key FROM workouts w WHERE ${HAS_TEXT} ORDER BY date DESC, position DESC`).map((id) => workoutDocument(sql, id, name)),
+  ].filter((doc): doc is RecallDocument => doc !== null);
 }
 
 const decimal = (value: number) => String(Math.round(value * 10) / 10);

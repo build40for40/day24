@@ -7,7 +7,7 @@ The contract (tables, endpoints, tools, signatures) is in [docs/spec.md](../../d
 ## How a request flows
 
 ```
-ChatGPT / Claude ─ OAuth token from this Worker ─▶ day24.build40for40.com/mcp ─▶ MCP tools ─┐
+ChatGPT / Claude ─ OAuth token from this Worker ─▶ encorexl.build40for40.com/mcp ─▶ MCP tools ─┐
                                                                                              ▼
 web or phone ─ WorkOS access token ─▶ build40for40.com/day24/api/* ─────────────────────▶ UserCoach
                                                                                   (one Durable Object per person,
@@ -87,8 +87,11 @@ The REST API under `build40for40.com/day24/api` serves the same data to a web or
 | `programs`, `weeks`, `workouts`, `workout_items` | The plan, one week at a time | `coach.planWeek`, `coach.updateWorkout` |
 | `set_logs` | Sets, load, effort and pain | `coach.logWorkout`, `coach.logSet`, the workout screen |
 | `file_versions` | Every change to a note | Code |
+| `recall_index` | FTS5 copy of notes, injuries, programs, week focus and workouts with notes | Code, in the same transaction as each write |
 
 Memory is only ever written through `coach.*` methods with narrow fields, never free-form.
+
+`recall` runs a strategy from `src/memory/recall.ts`: `fts` (FTS5 with stemming and BM25, the default) or `words` (plain word matching, no index). The person's `recall_strategy` setting wins, then the `RECALL_STRATEGY` var in `wrangler.jsonc`, then `fts`. An unknown name falls back, so a typo never breaks recall.
 
 ## Develop
 
@@ -110,7 +113,7 @@ Pushes to `main` deploy it from `.github/workflows/ci.yml`, sending the `ANTHROP
 
 ## Connect it
 
-The MCP URL is `https://day24.build40for40.com/mcp`. Sign in with your 40 for 40 WorkOS account when asked.
+The MCP URL is `https://encorexl.build40for40.com/mcp`. Sign in with your 40 for 40 WorkOS account when asked. The install page at https://build40for40.com/encorexl/ (and the MCP host's root, in a browser) has the same steps.
 
 ### Claude
 

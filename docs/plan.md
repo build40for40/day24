@@ -23,12 +23,13 @@ One Worker, `day24-coach`, in `workers/coach`. It follows Dumpling (Day 13) file
 | Decision | Choice | Why |
 | --- | --- | --- |
 | **MCP stack** | `createMcpHandler` from `agents`, `@modelcontextprotocol/server`, `@cloudflare/workers-oauth-provider`, pinned to Dumpling's versions | Already proven with ChatGPT and Claude on Day 13 and Day 19 |
-| **Sign-in** | The shared WorkOS AuthKit app (production client), consent page then WorkOS, token carries the WorkOS user id | Same as Dumpling. The redirect URI `https://day24.build40for40.com/callback` is already added |
-| **Host** | MCP at `https://day24.build40for40.com/mcp` (Worker custom domain). REST API at `build40for40.com/day24/api` | OAuth discovery needs the host's root, and tokens are bound to one host. The landing page stays at `/day24/` |
+| **Sign-in** | The shared WorkOS AuthKit app (production client), consent page then WorkOS, token carries the WorkOS user id | Same as Dumpling. The redirect URI `https://encorexl.build40for40.com/callback` must be on the production client |
+| **Host** | MCP at `https://encorexl.build40for40.com/mcp` (Worker custom domain). REST API at `build40for40.com/day24/api` | OAuth discovery needs the host's root, and tokens are bound to one host. The landing page stays at `/day24/` |
 | **Database** | One `UserCoach` Durable Object per person with its own SQLite, named by WorkOS user id | The house pattern from Sous onward: nothing shared between people, and deleting an account is one wipe |
 | **Exercise catalogue** | A curated JSON file bundled with the Worker (strength, mobility, rehab, tennis drills), plus a per-person `custom_exercises` table | No shared database to run, and no conversation can change the shared library. The shape follows the Prag exercise library. The data is written fresh, not copied |
 | **Memory: who writes** | Tools with narrow fields, filed by code. Never free-form writes to memory files | The agent-memory skill's rule: free-form writes are how a message talks its way into long-term memory |
 | **Memory: structure** | Structured tables for what code must reason about (injuries, plans, logs). A markdown vault for what the coach has learned (`USER.md`, `MEMORY.md`, session notes), with versions | Injury checks need real fields. Coaching lessons are prose |
+| **Recall** | A strategy picked per call from a registry: the person's setting, else the `RECALL_STRATEGY` var, else SQLite FTS5 full-text search with stemming and BM25. Plain word matching stays as the `words` fallback. Every write keeps the FTS index in step inside its transaction | Stemming finds "squatting" from "squat", and BM25 ranks better than counting words. Strategies leave room for semantic search and a hybrid that fuses both lists later, without a rewrite |
 | **Reflection** | After a workout is logged and things go quiet, the Durable Object's alarm runs one Opus call with structured output and files lessons into the vault. Consolidation merges them later | The Sous brain's loop. It's optional at runtime: with no `ANTHROPIC_API_KEY` the tools all still work |
 | **One week at a time** | A program holds a goal and a run of weeks, but only the current week has workouts. `coach.planWeek` writes one week | From the brief: the person never sees next month |
 | **Injury safety** | Each injury lists movement patterns and exercises to avoid. Planning and exercise search check against active injuries and return warnings | From the brief: warn before repeating what caused an injury |
@@ -48,6 +49,7 @@ One Worker, `day24-coach`, in `workers/coach`. It follows Dumpling (Day 13) file
 | `set_logs` and workout feedback | What was done: sets, load, effort, pain | `coach.logWorkout`, `coach.logSet` |
 | `sessions/<date>-<id>.md` | One note per logged workout: a summary and what was learned | Reflection |
 | `file_versions` | Every change to a vault note, with who and when | Code |
+| `recall_index` | A full-text copy of every note, injury, program, week focus and workout with notes, for `recall` | Code, on every write |
 
 ## MCP tools
 

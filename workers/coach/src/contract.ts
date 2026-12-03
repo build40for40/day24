@@ -436,12 +436,8 @@ export type History =
     }
   | { kind: "workouts"; from: string; to: string; workouts: WorkoutSummary[] };
 
-export interface SearchableNote {
-  path: string;
-  body: string;
-}
 export interface RecallHit {
-  source: "note" | "injury" | "workout";
+  source: "note" | "injury" | "program" | "week" | "workout";
   ref: string;
   text: string;
 }

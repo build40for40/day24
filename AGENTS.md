@@ -13,7 +13,7 @@ Shared 40 for 40 context, services and rules live in `../AGENTS.md`.
 A pnpm workspace, so the day can add artifacts without restructuring.
 
 - `apps/landing`: the landing page. Plain HTML in `public/day24/`, served as static assets by a Cloudflare Worker named `day24`. The folder is named after the URL path so the files match it.
-- `workers/coach`: the `day24-coach` Worker (`@day24/coach`). OAuth and the MCP server for ChatGPT and Claude, a REST API, and one `UserCoach` Durable Object per person. See `workers/coach/README.md`.
+- `workers/coach`: the `day24-coach` Worker (`@day24/coach`). OAuth and the MCP server for ChatGPT and Claude, a REST API, and one `UserCoach` Durable Object per person, plus the install page in `landing/`. See `workers/coach/README.md`.
 - `workers/coach/screen`: the workout screen, an MCP App that `show_workout` draws in the chat. Built into `src/mcp/screen-html.generated.ts` (gitignored) by `scripts/build-screen.mjs`.
 - `instructions`: `@day24/instructions`, every tool name, description and the guide `open_coach` returns, plus the custom-instruction lines.
 - `plugin/skills/coach`: the Claude skill, generated from `instructions` with `pnpm --filter @day24/instructions skill`.
@@ -56,16 +56,37 @@ From the Superthread pages "Day 24 - ideation" and "Day 24 - brief & plan".
 - **One week at a time:** the user sees the current week only, never next month.
 - **Decided:** build the specialised version first (a workout database with MCP tooling), and research a generalised, self-modifying memory system alongside it.
 - **Not today:** video form feedback, the live conversational coach, a fine-tuned local model. Adjusting per set during a workout is a stretch goal.
-- **Open:** how much nutrition makes it in, and whether the generalised memory replaces the specialised one.
+- **Open:** whether the generalised memory replaces the specialised one. (Nutrition is now a stretch goal, see Decided.)
 - **Demo:** run a real workout with the equipment on site, working around the injury, and film it.
 
 ## Decided
+
+**Product and persona decisions (3 December 2026).**
+
+- **Name:** Encore40 (was Encore). Private use only, not a commercial app. Aimed at people around 40 who used to train seriously. The "on the decline" angle was dropped: no coach shames anyone, and hard coaches still take injury seriously.
+- **The athlete picks the coach, never the idol.** You can train like Kobe and be coached by Ferguson. The idol only sets the programme.
+- **Blocks of four to five weeks**, one block built at a time, with one week shown. Twelve weeks was too long.
+- **Keep what worked in the ChatGPT trial, cut the length:** an objective (inferred where possible, asked once and gently otherwise), the chosen coach's own thesis (not a generic line), a reasoned focus split, a phased block, and an old against new view whenever the plan changes. Show only those plus this week, and the rest on request. Onboarding is short and every answer visibly changes the plan. See section 14 of `docs/harness-and-personality.md`.
+- **Wrap-ups:** one after each workout, about how it felt (too heavy, too light, hurts), recorded through the MCP. None weekly. A short progress story at the end of a block. A game plan before each session. Keep it all short.
+- **Harness drafts** for testing are in `harness/` (guide, server instructions, five coach cards: Goggins, Ferguson, Jackson, Wenger and a neutral one). The coaches are locked: Goggins, Ferguson, Jackson, Wenger and the neutral Encore40 coach. Kobe stays available as an idol, not a coach.
+- **Onboarding is idol first, and treats the user as an athlete, never a beginner:** the skill launches with "I want to launch Encore40" and asks whose prime they would train like. It infers the style from the answer, builds their whole programme around that person in the backend, and shows the legend and week one. Only then does it invite the truth (injuries, age, goal, hours) as a pivot and adjust the programme. No "what's your level" question. See `docs/harness-and-personality.md`, section 13.
+- **Text only:** no voice models for now.
+- **Coaches are real, named people**, each with a short tagline, for example David Goggins ("Toughest man on the planet") and Alex Ferguson (a demanding disciplinarian with deep paternal warmth). The set should cover a breadth of personalities and coaching styles, and the user picks one in onboarding.
+- **The five coaches (locked 3 December):** David Goggins (Toughest man on the planet), Alex Ferguson (a demanding disciplinarian with deep paternal warmth), Phil Jackson (The Zen master), Arsene Wenger (The Professor: train smart, recover properly, measure what changes) and a neutral Encore40 coach that changes with the user over time. Cards are in `harness/coaches/`.
+- **Default coach: Alex Ferguson.** Anyone who skips the coach question gets him, not the neutral coach.
+- **Brand (3 December):** direction "Members' Club", in `brand/brand.json` and `brand/tokens.css`. Dark base (Ink), Bone text, one orange accent (Tango) with turquoise for done and good news. Cormorant Garamond for headlines, Inter for body, IBM Plex Mono for numbers. Mark: Encore XL (40 in Roman numerals). Never a cold white lab, a locker room, a stage or spotlight, or gym bro. Read `brand/brand.json` before building any UI or writing anything users will see.
+- **Nutrition:** a stretch goal, not part of the MVP.
+- **Opening music:** a stretch goal. Ignore it for now. Notes on what the hosts allow are in `docs/harness-and-personality.md`, section 12.
+
+The reasoning and the proposed design are in `docs/harness-and-personality.md`. Anything in it not listed here is still a proposal.
+
+**Technical decisions (the Coach MCP build).**
 
 Details and reasons are in `docs/plan.md`.
 
 - **MCP stack:** `createMcpHandler` from `agents`, `@modelcontextprotocol/server` and `@cloudflare/workers-oauth-provider`, pinned to Dumpling's versions.
 - **Sign-in:** the shared WorkOS AuthKit app, with the token carrying the WorkOS user id.
-- **Hosts:** MCP at `https://day24.build40for40.com/mcp`, REST API at `build40for40.com/day24/api`, landing page at `/day24/`.
+- **Hosts:** MCP at `https://encorexl.build40for40.com/mcp`, REST API at `build40for40.com/day24/api`, Day 24 landing page at `/day24/`, and the install page from `workers/coach/landing` at the MCP host's root and `build40for40.com/encorexl/`.
 - **Database:** one `UserCoach` Durable Object per person with its own SQLite, named by WorkOS user id.
 - **Exercise catalogue:** curated JSON bundled with the Worker, plus a per-person `custom_exercises` table.
 - **Memory:** tools with narrow fields, never free-form writes. Structured tables for what code reasons about (injuries, plans, logs), a markdown vault with versions for what the coach learns (`USER.md`, `MEMORY.md`, session notes).

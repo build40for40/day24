@@ -19,6 +19,7 @@ import {
   type NoteKind,
   type Rpc,
 } from "./contract";
+import { routeHost } from "./hosts";
 import { BASE_PATH, coachErrorResponse, error, HttpError, isPlainObject, json, methodNotAllowed, parseInput, readJson } from "./http";
 import { mcpHandler } from "./mcp/server";
 import { AUTHORIZE_PATH, revokeMcpGrants, signIn, type SignInEnv } from "./mcp/signin";
@@ -64,7 +65,9 @@ const provider = new OAuthProvider<Env>({
   apiHandler: { fetch: mcpHandler },
   defaultHandler: {
     async fetch(request, env) {
-      return (await signIn(request, env as SignInEnv)) ?? api.fetch(request, env);
+      const signedIn = await signIn(request, env as SignInEnv);
+      if (signedIn) return signedIn;
+      return isLandingPage(new URL(request.url)) ? env.ASSETS.fetch(request) : api.fetch(request, env);
     },
   },
   authorizeEndpoint: AUTHORIZE_PATH,
@@ -74,15 +77,25 @@ const provider = new OAuthProvider<Env>({
   resourceMetadata: { resource: env.MCP_RESOURCE },
 });
 
+/** The landing page in landing/ and its files, served at the root of the MCP host. */
+function isLandingPage(url: URL): boolean {
+  return url.origin === mcpResource.origin && url.pathname !== BASE_PATH && !url.pathname.startsWith(`${BASE_PATH}/`);
+}
+
+const wantsPage = (request: Request) => (request.method === "GET" || request.method === "HEAD") && (request.headers.get("Accept") ?? "").includes("text/html");
+
 export default {
-  fetch(request, env, ctx) {
+  fetch(original, env, ctx) {
+    const routed = routeHost(original, env.MCP_RESOURCE);
+    if (routed instanceof Response) return routed;
+    const request = routed;
     const url = new URL(request.url);
     // Claude looks for the resource metadata at the root rather than under the resource's path (claude-ai-mcp#1277).
     if (url.origin === mcpResource.origin && url.pathname === PROTECTED_RESOURCE_METADATA) {
       return provider.fetch(new Request(new URL(`${PROTECTED_RESOURCE_METADATA}${mcpResource.pathname}`, url), request), env, ctx);
     }
     // ChatGPT calls whatever URL the connector was added with, and the bare host is an easy thing to paste.
-    if (url.origin === mcpResource.origin && url.pathname === "/") {
+    if (url.origin === mcpResource.origin && url.pathname === "/" && !wantsPage(request)) {
       return provider.fetch(new Request(mcpResource, request), env, ctx);
     }
     return provider.fetch(request, env, ctx);
