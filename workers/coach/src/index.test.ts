@@ -93,6 +93,18 @@ describe("MCP discovery", () => {
     expect(response.headers.get("WWW-Authenticate")).toContain(`resource_metadata="${metadataUrl}"`);
   });
 
+  it("answers MCP calls sent to the bare host", async () => {
+    const headers = { Host: new URL(MCP_ORIGIN).host, "Content-Type": "application/json", Accept: "application/json, text/event-stream" };
+    const body = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list", params: {} });
+    const refused = await exports.default.fetch(`${MCP_ORIGIN}/`, { method: "POST", headers, body });
+    expect(refused.status).toBe(401);
+    expect(refused.headers.get("WWW-Authenticate")).toContain(`resource_metadata="${metadataUrl}"`);
+    const token = await signInToMcp(fakeUser(), mockWorkos());
+    const listed = await exports.default.fetch(`${MCP_ORIGIN}/`, { method: "POST", headers: { ...headers, Authorization: `Bearer ${token}` }, body });
+    expect(listed.status).toBe(200);
+    expect(await listed.text()).toContain("open_coach");
+  });
+
   it("serves the resource metadata under the resource's path and at the root", async () => {
     const atPath = await exports.default.fetch(metadataUrl);
     const atRoot = await exports.default.fetch(`${MCP_ORIGIN}/.well-known/oauth-protected-resource`);

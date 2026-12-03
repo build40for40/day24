@@ -81,6 +81,10 @@ export default {
     if (url.origin === mcpResource.origin && url.pathname === PROTECTED_RESOURCE_METADATA) {
       return provider.fetch(new Request(new URL(`${PROTECTED_RESOURCE_METADATA}${mcpResource.pathname}`, url), request), env, ctx);
     }
+    // ChatGPT calls whatever URL the connector was added with, and the bare host is an easy thing to paste.
+    if (url.origin === mcpResource.origin && url.pathname === "/") {
+      return provider.fetch(new Request(mcpResource, request), env, ctx);
+    }
     return provider.fetch(request, env, ctx);
   },
 } satisfies ExportedHandler<Env>;
