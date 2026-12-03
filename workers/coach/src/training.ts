@@ -1,4 +1,4 @@
-import { exerciseName, findExercise, renderWarnings, warningsFor } from "./catalog";
+import { exerciseName, findExercise, warningsFor } from "./catalog";
 import {
   coachError,
   isCoachError,
@@ -220,7 +220,7 @@ const itemNotFound = (id: string, workoutId?: string) => coachError("item_not_fo
 
 function unknownExercises(sql: SqlStorage, slugs: string[]): CoachError | null {
   const unknown = [...new Set(slugs)].filter((slug) => !findExercise(sql, slug));
-  return unknown.length ? coachError("unknown_exercises", `Unknown exercises: ${unknown.join(", ")}. Use search_exercises, or add_exercise for their own.`, unknown) : null;
+  return unknown.length ? coachError("unknown_exercises", `Unknown exercises: ${unknown.join(", ")}. Use search_exercises, or coach.addExercise for their own.`, unknown) : null;
 }
 
 function repsRange(reps: PrescriptionInput["reps"]): [number | null, number | null] {
@@ -370,7 +370,7 @@ export function updateWorkout(sql: SqlStorage, input: UpdateWorkoutInput, injuri
   if (!row) return workoutNotFound(input.workout_id);
   const { workout_id: _, ...changes } = input;
   if (Object.values(changes).every((value) => value === undefined)) return coachError("nothing_to_change", "Send at least one thing to change besides workout_id.");
-  if (row.status === "done") return coachError("workout_done", "It's already logged. Use log_workout to correct it.");
+  if (row.status === "done") return coachError("workout_done", "It's already logged. Use coach.logWorkout to correct it.");
   if (input.items && input.swaps) return invalid("Send items to replace them all, or swaps to change single exercises, not both.");
   if (input.date && !weekDates(row.week_start).includes(input.date)) {
     return coachError("date_outside_week", `${input.date} isn't in this workout's week (${row.week_start} to ${addDays(row.week_start, 6)}). It can move within its week only.`);
@@ -705,21 +705,6 @@ export function renderWeek(week: WeekView | null, weekStart: string): string {
 export function renderWeekGlance(week: WeekView | null, _weekStart: string): string {
   if (!week || (!week.workouts.length && !week.program)) return "No plan for this week yet.";
   return [...weekContext(week), ...(week.workouts.length ? week.workouts.map(renderWorkoutLine) : ["No workouts in it yet."])].join("\n");
-}
-
-const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
-
-export function renderPlanResult(result: PlanWeekResult): string {
-  const summary = `Planned the week of ${shortDay(result.week.week_start)}: ${plural(result.week.workouts.length - result.kept, "workout")}. Replaced ${result.replaced} planned, kept ${result.kept} done.`;
-  return [summary, renderWeek(result.week, result.week.week_start), renderWarnings(result.warnings)].filter(Boolean).join("\n\n");
-}
-
-export function renderLogSet(result: LogSetResult): string {
-  const { set, workout, planned_sets } = result;
-  const line = `Logged set ${set.set_number} of ${set.exercise_name} in ${workout.id}: ${formatSet(set)}.`;
-  if (planned_sets === null) return line;
-  const left = planned_sets - set.set_number;
-  return `${line} ${left > 0 ? `${left} of ${planned_sets} planned sets left.` : `That's all ${planned_sets} planned sets.`}`;
 }
 
 function renderBest(best: SetLog & { date: string }): string {

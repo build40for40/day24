@@ -72,8 +72,10 @@ describe("reflection on the alarm", () => {
     return result.content.map((part: { text: string }) => part.text).join("\n");
   }
 
+  const logWorkout = (token: string, input: Record<string, unknown>) => callTool(token, "execute", { code: `async () => { await coach.logWorkout(${JSON.stringify(input)}); }` });
+
   const logSquats = (token: string, args: Record<string, unknown> = {}) =>
-    callTool(token, "log_workout", { kind: "gym", title: "Fake squat day", rpe: 8, pain: 4, feedback: "Fake knee grumbled", sets: [{ exercise_slug: "back-squat", reps: 5, load_kg: 60 }], ...args });
+    logWorkout(token, { kind: "gym", title: "Fake squat day", rpe: 8, pain: 4, feedback: "Fake knee grumbled", sets: [{ exercise_slug: "back-squat", reps: 5, load_kg: 60 }], ...args });
 
   const workoutState = (sub: string) =>
     inCoach(sub, (_, sql) => sql.exec<{ id: string; reflection_attempts: number; reflected_at: string | null; reflection_error: string | null }>("SELECT id, reflection_attempts, reflected_at, reflection_error FROM workouts").one());
@@ -123,7 +125,7 @@ describe("reflection on the alarm", () => {
     const first = await coachFor(sub).getProfile();
 
     const { id } = await workoutState(sub);
-    await callTool(token, "log_workout", { workout_id: id, feedback: "Fake knee fine the next day" });
+    await logWorkout(token, { workout_id: id, feedback: "Fake knee fine the next day" });
     expect(await workoutState(sub)).toMatchObject({ reflected_at: null });
     await makeDue(sub);
     mockClaude(jsonReply(fakeReflection));

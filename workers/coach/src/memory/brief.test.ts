@@ -28,7 +28,7 @@ describe("buildBrief", () => {
         "### Today\n\nNothing planned today.",
         "### This week\n\nNo plan for this week yet.",
         "### Last logged\n\nNothing logged yet.",
-        "### Onboarding\n\nNeeded: ask the onboarding questions from the guide, then save_profile and log_injury, before planning.",
+        "### Onboarding\n\nNeeded: ask the onboarding questions from the guide, then save them with execute (coach.saveProfile and coach.logInjury), before planning.",
       ].join("\n\n"),
     );
   });

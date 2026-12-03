@@ -25,18 +25,35 @@ UserCoach alarm ─▶ Opus reflection after a logged workout ─▶ USER.md, ME
 | Tool | Does |
 | --- | --- |
 | `open_coach` | Call first. Returns the guide, profile, lessons, active injuries, today and this week |
-| `save_profile` | Stores onboarding answers |
-| `remember` | Saves one lasting fact about the person |
 | `recall` | Searches memory, past sessions and injuries |
 | `search_exercises` | Searches the catalogue and their own exercises, flagging anything an active injury rules out |
 | `get_exercise` | One exercise in full |
-| `add_exercise` | Adds one of their own |
-| `log_injury`, `update_injury` | Records an injury and how it changes |
-| `plan_week` | Writes one week of workouts, returning injury warnings |
 | `get_week` | This week, or another |
-| `update_workout` | Moves, edits, swaps an exercise or skips |
-| `log_workout`, `log_set` | Records what was done, whole workout or set by set |
 | `get_history` | Past performance for an exercise or a date range |
+| `execute` | Runs a short JavaScript function against the `coach.*` API. The only way to save anything |
+
+The first six are read-only, so ChatGPT doesn't ask before using them. `execute` lets the model chain several steps in one call, and only what the script returns comes back:
+
+```js
+async () => {
+  const [hit] = await coach.searchExercises({ query: "spanish squat" });
+  const { week, warnings } = await coach.planWeek({ program_title: "Back to tennis", workouts: [/* ... */] });
+  return { workouts: week.workouts.map((w) => w.id), warnings: warnings.map((w) => w.text) };
+}
+```
+
+| `coach.*` method | Does |
+| --- | --- |
+| `saveProfile` | Stores onboarding answers |
+| `remember` | Saves one lasting fact about the person |
+| `addExercise` | Adds one of their own |
+| `logInjury`, `updateInjury` | Records an injury and how it changes |
+| `planWeek` | Writes one week of workouts, returning injury warnings |
+| `updateWorkout` | Moves, edits, swaps an exercise or skips |
+| `logWorkout`, `logSet` | Records what was done, whole workout or set by set |
+| `recall`, `searchExercises`, `getExercise`, `getWeek`, `getHistory` | The reads, as structured data |
+
+The script runs in a Dynamic Worker (the `LOADER` binding) with no network and nothing in scope but `coach`, whose methods are bound to the signed-in person on the host. Each call is checked against the same zod schemas as the REST API and saves as it runs.
 
 The REST API under `build40for40.com/day24/api` serves the same data to a web or phone client. There's no route for planning a week: planning is the coach's job.
 
@@ -44,15 +61,15 @@ The REST API under `build40for40.com/day24/api` serves the same data to a web or
 
 | Where | What | Written by |
 | --- | --- | --- |
-| `USER.md` | Profile frontmatter, their own words and a `## Learned` list | `save_profile`, the REST API, `remember`, reflection |
+| `USER.md` | Profile frontmatter, their own words and a `## Learned` list | `coach.saveProfile`, the REST API, `coach.remember`, reflection |
 | `MEMORY.md` | `## Lessons`: how to coach this person | Reflection only |
 | `sessions/<date>-<id>.md` | One note per logged workout | Reflection |
-| `injuries` table | Areas, cause, status, what to avoid, rehab notes | `log_injury`, `update_injury` |
-| `programs`, `weeks`, `workouts`, `workout_items` | The plan, one week at a time | `plan_week`, `update_workout` |
-| `set_logs` | Sets, load, effort and pain | `log_workout`, `log_set` |
+| `injuries` table | Areas, cause, status, what to avoid, rehab notes | `coach.logInjury`, `coach.updateInjury` |
+| `programs`, `weeks`, `workouts`, `workout_items` | The plan, one week at a time | `coach.planWeek`, `coach.updateWorkout` |
+| `set_logs` | Sets, load, effort and pain | `coach.logWorkout`, `coach.logSet` |
 | `file_versions` | Every change to a note | Code |
 
-Memory is only ever written through tools with narrow fields, never free-form.
+Memory is only ever written through `coach.*` methods with narrow fields, never free-form.
 
 ## Develop
 
@@ -90,6 +107,6 @@ Or install the skill in `plugin/skills/coach/SKILL.md`, which tells Claude when 
 2. Create an app (connector) with the same MCP URL and sign in.
 3. Add these lines to custom instructions, from `CUSTOM_INSTRUCTIONS.chatgpt` in `@day24/instructions`:
 
-> I have a personal coach in the Coach app. In every chat, use Coach's open_coach first. Coach me like I'm not a beginner, check my injuries before planning, plan one week at a time with plan_week, and log what I tell you with log_workout or log_set. Keep replies short. Never save card or bank numbers, passwords, codes or ID numbers.
+> I have a personal coach in the Coach app. In every chat, use Coach's open_coach first. Coach me like I'm not a beginner, check my injuries before planning, plan one week at a time, and log what I tell you, saving through execute. Keep replies short. Never save card or bank numbers, passwords, codes or ID numbers.
 
 The last sentence mirrors the package's wording for what never to store. If the package changes, it wins.
