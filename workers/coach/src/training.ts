@@ -1,4 +1,5 @@
 import { exerciseName, findExercise, warningsFor } from "./catalog";
+import { targetFor } from "./targets";
 import {
   coachError,
   isCoachError,
@@ -10,6 +11,7 @@ import {
   type LogSetInput,
   type LogSetResult,
   type LogWorkoutInput,
+  type NextWorkout,
   type PlannedExercise,
   type PlanWeekInput,
   type PlanWeekResult,
@@ -208,6 +210,40 @@ function plannedFrom(sql: SqlStorage, workouts: WorkoutView[]): PlannedExercise[
       return exercise ? [{ exercise, workout_id: workout.id, item_id: item.id, date: workout.date }] : [];
     }),
   );
+}
+
+const UNDER_WAY = "status = 'done' AND rpe IS NULL AND minutes IS NULL AND pain IS NULL AND feedback = ''";
+
+/** The first workout on or after `from` still to do or under way (sets logged, no wrap-up yet), with the next set of each exercise. Rest days are skipped. */
+export function nextWorkout(sql: SqlStorage, from: string, injuries: Injury[]): NextWorkout | null {
+  const row = workoutRows(sql, `date >= ? AND kind != 'rest' AND (status = 'planned' OR (${UNDER_WAY}))`, from)[0];
+  if (!row) return null;
+  const name = namer(sql);
+  const workout = toView(sql, row, name);
+  const targets = workout.items.map((item) =>
+    targetFor(
+      item,
+      workout.sets.filter((set) => set.item_id === item.id).sort((a, b) => a.set_number - b.set_number),
+      lastSessionSets(sql, item.exercise_slug, workout.id, workout.date, name),
+    ),
+  );
+  const guides = [...new Set(workout.items.map((item) => item.exercise_slug))].flatMap((slug) => {
+    const exercise = findExercise(sql, slug);
+    return exercise ? [{ slug, overview: exercise.overview, cues: exercise.cues }] : [];
+  });
+  return { workout, in_progress: workout.status === "done", targets, guides, warnings: warningsFor(plannedFrom(sql, [workout]), injuries) };
+}
+
+function lastSessionSets(sql: SqlStorage, slug: string, notWorkout: string, onOrBefore: string, name: (slug: string) => string): SetLog[] {
+  const last = sql
+    .exec<{ workout_id: string }>(
+      "SELECT s.workout_id FROM set_logs s JOIN workouts w ON w.id = s.workout_id WHERE s.exercise_slug = ? AND s.workout_id != ? AND w.date <= ? ORDER BY w.date DESC, s.logged_at DESC LIMIT 1",
+      slug,
+      notWorkout,
+      onOrBefore,
+    )
+    .toArray()[0];
+  return last ? setRows(sql, "workout_id = ? AND exercise_slug = ?", last.workout_id, slug).map((set) => toSet(set, name)) : [];
 }
 
 export function plannedExercises(sql: SqlStorage, weekStart: string): PlannedExercise[] {

@@ -16,6 +16,7 @@ import {
   type WorkoutScreen,
 } from "../contract";
 import { londonDate } from "../time";
+import { formatTarget } from "../targets";
 import { renderWorkout } from "../training";
 import type { Coach } from "./api";
 import { SCREEN_HTML } from "./screen-html.generated";
@@ -26,14 +27,22 @@ const SCREEN_NAME = "Workout screen";
 /** Tool `_meta` for MCP Apps hosts: the screen to draw, under both the current key and the older flat one some hosts still read. */
 export const SCREEN_TOOL_META = { ui: { resourceUri: SCREEN_URI }, [RESOURCE_URI_META_KEY]: SCREEN_URI };
 const APP_ONLY_META = { ui: { visibility: ["app"] } };
+/** preferredDisplayMode is a Claude extension: it opens the screen in the side panel, beside the chat, where the host has one. */
+const SCREEN_UI = { prefersBorder: true, preferredDisplayMode: "fullscreen" };
 
-/** The chat's half of a screen result: what's on the chosen day, in the same text get_week uses, so the model has the ids. */
+/** The chat's half of a screen result: the next workout in the same text get_week uses, so the model has the ids, and where each exercise stands. */
 export function renderScreen(screen: WorkoutScreen): string {
-  const workouts = screen.week?.workouts.filter((workout) => workout.date === screen.date) ?? [];
-  const day = screen.date === screen.today ? `today, ${screen.date}` : screen.date;
-  if (!screen.week?.workouts.length) return `The workout screen is open on ${day}. Nothing is planned that week yet.`;
-  if (!workouts.length) return `The workout screen is open on ${day}. Nothing is planned that day, and the rest of the week is on the screen.`;
-  return [`The workout screen is open on ${day}:`, ...workouts.map(renderWorkout)].join("\n\n");
+  const next = screen.next;
+  const from = screen.date === screen.today ? "today" : screen.date;
+  if (!next) return `The workout screen is open. Nothing is planned from ${from} on, so it asks them to get a plan from you.`;
+  const day = next.workout.date === screen.today ? `today, ${next.workout.date}` : next.workout.date;
+  const items = new Map(next.workout.items.map((item) => [item.id, item.exercise_name]));
+  const targets = next.targets.map((target) => `  ${items.get(target.item_id)}, ${formatTarget(target)}${target.why ? `. ${target.why}` : ""}`);
+  return [
+    `The workout screen is open on the ${next.in_progress ? "workout under way" : "next workout"}, ${day}:`,
+    renderWorkout(next.workout),
+    `Next set of each exercise:\n${targets.join("\n")}`,
+  ].join("\n\n");
 }
 
 type Register = <S extends z.ZodObject>(tool: CoachTool, schema: S, run: (coach: Coach, input: z.infer<S>) => Promise<{ text: string; data?: object } | CoachError>, meta?: Record<string, unknown>) => void;
@@ -49,7 +58,7 @@ const screenTool = (name: string) => SCREEN_TOOLS.find((tool) => tool.name === n
 
 export function registerScreen(server: McpServer, register: Register): void {
   server.registerResource(SCREEN_NAME, SCREEN_URI, { title: SCREEN_NAME, description: "Today's workout, set by set, with the week around it.", mimeType: RESOURCE_MIME_TYPE }, async () => ({
-    contents: [{ uri: SCREEN_URI, mimeType: RESOURCE_MIME_TYPE, text: SCREEN_HTML, _meta: { ui: { prefersBorder: true } } }],
+    contents: [{ uri: SCREEN_URI, mimeType: RESOURCE_MIME_TYPE, text: SCREEN_HTML, _meta: { ui: SCREEN_UI } }],
   }));
 
   register(SHOW_WORKOUT_TOOL, showWorkoutInput, async (coach, { date }) => screenReply(await coach.getWorkoutScreen(date)), SCREEN_TOOL_META);

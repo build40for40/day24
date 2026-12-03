@@ -64,9 +64,15 @@ The script runs in a Dynamic Worker (the `LOADER` binding) with no network and n
 
 ## The workout screen
 
-`show_workout` is an [MCP App](https://modelcontextprotocol.io/extensions/apps/overview): its `_meta.ui.resourceUri` points at `ui://coach/workout.html`, one self-contained HTML page served as `text/html;profile=mcp-app`, which Claude and ChatGPT draw in the chat in a sandboxed frame. It shows the week as a strip of days and the chosen day's sessions block by block (`A1`, `A2` for a superset), with each set as a plate to tick off, steppers for reps, load, time or distance, a rest countdown, the injury flags, and finishing, skipping, putting back or moving a workout.
+`show_workout` is an [MCP App](https://modelcontextprotocol.io/extensions/apps/overview): its `_meta.ui.resourceUri` points at `ui://coach/workout.html`, one self-contained HTML page served as `text/html;profile=mcp-app`, which Claude and ChatGPT draw in a sandboxed frame. The resource asks Claude for its side panel (`preferredDisplayMode: "fullscreen"`), so it can stay beside the chat.
 
-Every tap calls one of the screen's own tools, which have `visibility: ["app"]` so the model never sees them, and each returns the whole screen again so the page redraws from what was saved:
+It has two states. Up next shows the next workout (today's if it isn't finished, otherwise the next planned one, rest days skipped) with each exercise's target and a Start button. Start switches to one exercise at a time: a short description and cues from the catalogue, the target for the next set, set dots, a rest timer, previous and next, and End workout. Starting also asks the host to move the screen beside the chat (the side panel in Claude, picture in picture in ChatGPT), since hosts only allow that after a tap.
+
+Logging stays in the chat. While a workout is under way the page re-reads `show_workout` every 10 seconds, moves to the next set or exercise when a new set shows up (alternating within a superset), and runs the rest clock from when that set was saved. It tells the model which exercise and set they're on through `ui/update-model-context`, so "done that set" is enough. End workout calls `screen_finish_workout` with the minutes, then posts "I've finished …" into the chat so the coach runs the wrap-up.
+
+Targets come from `src/targets.ts`: 2.5 kg more after an easy set (RPE 6 or less with the reps hit), a little lighter after missed reps, 10% off after pain of 4 or more, the same weight after a hard set, and 2.5 kg more on the first set when last session was easy at the planned weight. Each change carries a short reason the screen shows.
+
+The screen's own tools have `visibility: ["app"]` so the model never sees them, and each returns the whole screen again so the page redraws from what was saved. Today the page only calls `screen_finish_workout`; the rest are there for screens to come:
 
 | Tool | Calls |
 | --- | --- |
@@ -75,8 +81,6 @@ Every tap calls one of the screen's own tools, which have `visibility: ["app"]` 
 | `screen_finish_workout` | `logWorkout` with effort, minutes, pain and feedback, or `as_planned` |
 | `screen_skip_workout` | `logWorkout` skipped with the reason, or `updateWorkout` for a workout later in the week, so it isn't moved to today |
 | `screen_restore_workout`, `screen_move_workout` | `updateWorkout` |
-
-After each tap the page updates the model's context with what's logged, and finishing or skipping posts a short message into the chat so the coach can answer it.
 
 The page lives in `screen/`: `index.html` for the markup and styles, `main.ts` for the `App` from `@modelcontextprotocol/ext-apps`. `scripts/build-screen.mjs` bundles it with esbuild into one inline script and writes `src/mcp/screen-html.generated.ts`, which is gitignored. `test`, `typecheck`, and wrangler's `build` step before `dev` and `deploy` all run it, or run it on its own with `pnpm --filter @day24/coach screen`.
 

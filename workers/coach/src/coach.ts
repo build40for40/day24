@@ -233,6 +233,7 @@ export class UserCoach extends DurableObject<Env> {
         date: day,
         week_start: monday,
         week: training.getWeek(sql, monday),
+        next: training.nextWorkout(sql, day, injuries),
         injuries: injuries.map(({ id, title, status, areas, side }) => ({ id, title, status, areas, side })),
         warnings: warningsFor(training.plannedExercises(sql, monday), injuries),
       };
