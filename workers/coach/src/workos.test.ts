@@ -1,7 +1,7 @@
 import { env } from "cloudflare:workers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mockWorkos, otherKey, signToken, type WorkosMock } from "./testing";
-import { authenticate, deleteWorkosUser, exchangeWorkosCode, workosAuthorizeUrl } from "./workos";
+import { authenticate, deleteWorkosUser, exchangeWorkosCode, workosAuthorizeUrl, workosLogoutUrl } from "./workos";
 
 const withAuth = (value?: string) => new Request("https://example.com/", { headers: value ? { Authorization: value } : {} });
 const clientId = env.WORKOS_CLIENT_ID;
@@ -71,10 +71,18 @@ describe("workosAuthorizeUrl", () => {
   });
 });
 
+describe("workosLogoutUrl", () => {
+  it("ends the AuthKit session and returns to the given page", () => {
+    const url = new URL(workosLogoutUrl("session_fake", "https://example.com/switch-account"));
+    expect(`${url.origin}${url.pathname}`).toBe("https://api.workos.com/user_management/sessions/logout");
+    expect(Object.fromEntries(url.searchParams)).toEqual({ session_id: "session_fake", return_to: "https://example.com/switch-account" });
+  });
+});
+
 describe("exchangeWorkosCode", () => {
-  it("trades a sign-in code for the user's id with the API key", async () => {
+  it("trades a sign-in code for the user, their email and AuthKit session with the API key", async () => {
     workos.codes.set("code_fake", "user_fakealice");
-    expect(await exchangeWorkosCode("code_fake", clientId, env.WORKOS_API_KEY)).toBe("user_fakealice");
+    expect(await exchangeWorkosCode("code_fake", clientId, env.WORKOS_API_KEY)).toEqual({ userId: "user_fakealice", email: "fakealice@example.com", sessionId: "session_fake" });
   });
 
   it("returns null when WorkOS refuses the code or the key", async () => {

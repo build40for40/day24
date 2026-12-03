@@ -32,7 +32,7 @@ web or phone ─ WorkOS access token ─▶ build40for40.com/day24/api/* ─▶ 
 Request handling, as Dumpling's `index.ts`:
 
 - `OAuthProvider` with `apiRoute: MCP_RESOURCE`, `apiHandler: mcpHandler`, `authorizeEndpoint: "/authorize"`, `tokenEndpoint: "/token"`, `clientRegistrationEndpoint: "/register"`, `clientIdMetadataDocumentEnabled: true`, `resourceMetadata: { resource: MCP_RESOURCE }`. The root `/.well-known/oauth-protected-resource` on the MCP host is rewritten to `/.well-known/oauth-protected-resource/mcp`.
-- `defaultHandler`: `signIn()` (only `/authorize` and `/callback` on the MCP origin), else the REST `api.fetch`. The REST API answers any host whose path starts with `BASE_PATH = "/day24/api"`, so `https://encorexl.build40for40.com/day24/api/...` works too. Anything else is `404 not_found`.
+- `defaultHandler`: `signIn()` (only `/authorize`, `/callback`, `/account` and `/switch-account` on the MCP origin), else the REST `api.fetch`. The REST API answers any host whose path starts with `BASE_PATH = "/day24/api"`, so `https://encorexl.build40for40.com/day24/api/...` works too. Anything else is `404 not_found`.
 - Consent page copy says "Coach" where Dumpling says "Dumpling" (see open questions). Token props are `{ sub, client? }`.
 - MCP is stateless: `createMcpHandler(createCoachServer, { route: "/mcp", allowedHostnames: ["encorexl.build40for40.com"] })`, a new `McpServer` per request.
 

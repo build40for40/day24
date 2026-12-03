@@ -100,7 +100,8 @@ async function workosAuthenticate(mock: WorkosMock, request: Request): Promise<R
   const id = body.grant_type === "authorization_code" && typeof body.code === "string" ? mock.codes.get(body.code) : undefined;
   if (!id) return Response.json({ error: "invalid_grant", error_description: "The code is invalid." }, { status: 400 });
   mock.codes.delete(body.code as string);
-  return Response.json({ user: { object: "user", id, first_name: "Fake" }, access_token: "fake-workos-access-token", refresh_token: "fake-workos-refresh-token" });
+  const email = `${id.replace(/^user_/, "")}@example.com`;
+  return Response.json({ user: { object: "user", id, email, first_name: "Fake" }, access_token: await signToken({ sub: id }), refresh_token: "fake-workos-refresh-token" });
 }
 
 async function claudeResponse(mock: ClaudeMock, request: Request): Promise<Response> {
@@ -228,6 +229,11 @@ export function cookiesFrom(...responses: Response[]): string {
     .join("; ");
 }
 
+/** The form action on the "signed in as" page, which carries that sign-in's state. */
+export function accountAction(html: string): string {
+  return (html.match(/action="([^"]+)"/)?.[1] ?? "").replace(/&#(\d+);/g, (_, code) => String.fromCharCode(Number(code)));
+}
+
 /** Registers a fake public MCP client through dynamic client registration and returns its id. */
 export async function registerMcpClient(): Promise<string> {
   const response = await exports.default.fetch(`${MCP_ORIGIN}/register`, {
@@ -267,7 +273,13 @@ export async function signInToMcp(sub: string, workos: WorkosMock): Promise<stri
   const state = new URL(approved.headers.get("Location")!).searchParams.get("state")!;
   workos.codes.set("fake-workos-code", sub);
   const callback = await exports.default.fetch(`${MCP_ORIGIN}/callback?code=fake-workos-code&state=${state}`, { headers: { Cookie: cookiesFrom(approved) }, redirect: "manual" });
-  const code = new URL(callback.headers.get("Location")!).searchParams.get("code")!;
+  const continued = await exports.default.fetch(`${MCP_ORIGIN}${accountAction(await callback.text())}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded", Cookie: cookiesFrom(callback) },
+    body: new URLSearchParams({ decision: "continue" }),
+    redirect: "manual",
+  });
+  const code = new URL(continued.headers.get("Location")!).searchParams.get("code")!;
   const token = await exports.default.fetch(`${MCP_ORIGIN}/token`, {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
