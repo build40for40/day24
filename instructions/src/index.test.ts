@@ -1,6 +1,18 @@
 import { describe, expect, it } from "vitest";
 import * as wording from "./index.ts";
-import { COACH_TOOLS, CUSTOM_INSTRUCTIONS, OPEN_COACH_GUIDE, SERVER_INSTRUCTIONS, SKILL_DESCRIPTION, TOOL_NAMES, openCoachText } from "./index.ts";
+import {
+  API_NAMES,
+  COACH_API,
+  COACH_TOOLS,
+  CUSTOM_INSTRUCTIONS,
+  EXECUTE_TOOL,
+  OPEN_COACH_GUIDE,
+  SERVER_INSTRUCTIONS,
+  SKILL_DESCRIPTION,
+  TOOL_NAMES,
+  executeToolDescription,
+  openCoachText,
+} from "./index.ts";
 
 function allText(value: unknown): string[] {
   if (typeof value === "string") return [value];
@@ -25,33 +37,51 @@ describe("the coach's wording", () => {
     }
   });
 
-  it("marks reading tools read-only, plan_week as the only destructive one and everything else as a write", () => {
-    const readers = [TOOL_NAMES.open, TOOL_NAMES.recall, TOOL_NAMES.searchExercises, TOOL_NAMES.getExercise, TOOL_NAMES.getWeek, TOOL_NAMES.getHistory];
+  it("marks every tool but execute read-only, and execute as the one that writes and can replace a plan", () => {
     for (const tool of COACH_TOOLS) {
-      expect(tool.annotations.readOnlyHint).toBe(readers.includes(tool.name as never));
-      expect(tool.annotations.destructiveHint).toBe(tool.name === TOOL_NAMES.planWeek);
+      expect(tool.annotations.readOnlyHint).toBe(tool.name !== TOOL_NAMES.execute);
+      expect(tool.annotations.destructiveHint).toBe(tool.name === TOOL_NAMES.execute);
       expect(tool.annotations.openWorldHint).toBe(false);
     }
   });
 
+  it("has one API method per name, in order, each saying what it returns", () => {
+    expect(COACH_API.map((m) => m.name)).toEqual(Object.values(API_NAMES));
+    for (const method of COACH_API) {
+      expect(method.description.length).toBeGreaterThan(30);
+      expect(method.returns.length).toBeGreaterThan(5);
+      for (const text of Object.values(method.inputs)) expect(text.length).toBeGreaterThan(5);
+    }
+  });
+
+  it("builds execute's description from the short one, an example and the generated types", () => {
+    const description = executeToolDescription("declare const coach: {}");
+    expect(description.startsWith(EXECUTE_TOOL.description)).toBe(true);
+    expect(description).toContain("await coach.planWeek(");
+    expect(description.endsWith("declare const coach: {}")).toBe(true);
+  });
+
   it("puts every rule ChatGPT needs in the first 512 characters of the server instructions", () => {
     const head = SERVER_INSTRUCTIONS.slice(0, 512);
-    for (const phrase of ["open_coach", "start of every conversation", "injuries", "one week at a time", "plan_week", "today and this week", "log_workout", "short", "Never store", "passwords"]) {
+    for (const phrase of ["open_coach", "start of every conversation", "injuries", "execute", "one week at a time", "coach.planWeek", "today and this week", "coach.logWorkout", "short", "Never store", "passwords"]) {
       expect(head).toContain(phrase);
     }
   });
 
   it("covers onboarding, injuries, one-week planning, short replies and logging in the guide", () => {
-    for (const phrase of ["aren't a beginner", "save_profile", "log_injury", "plan_week", "one week at a time", "rehab", "log_set", "log_workout", "remember", "Keep it short", "physio"]) {
+    for (const phrase of ["aren't a beginner", "execute", "coach.saveProfile", "coach.logInjury", "coach.planWeek", "one week at a time", "rehab", "coach.logSet", "coach.logWorkout", "coach.remember", "Keep it short", "physio"]) {
       expect(OPEN_COACH_GUIDE).toContain(phrase);
     }
     for (const question of ["Goals", "Sports", "Time", "Equipment", "Injuries", "Inspiration"]) expect(OPEN_COACH_GUIDE).toContain(`**${question}:**`);
   });
 
-  it("only names tools that exist", () => {
-    const names = new Set<string>(Object.values(TOOL_NAMES));
-    for (const text of [OPEN_COACH_GUIDE, wording.SKILL_BODY, SERVER_INSTRUCTIONS, ...Object.values(CUSTOM_INSTRUCTIONS)]) {
-      for (const [word] of text.matchAll(/\b(?:open|save|log|update|plan|get|search|add)_[a-z]+\b/g)) expect(names.has(word), word).toBe(true);
+  it("only names tools and API methods that exist", () => {
+    const tools = new Set<string>(Object.values(TOOL_NAMES));
+    const methods = new Set<string>(Object.values(API_NAMES));
+    const texts = [OPEN_COACH_GUIDE, wording.SKILL_BODY, SERVER_INSTRUCTIONS, ...Object.values(CUSTOM_INSTRUCTIONS), ...COACH_API.map((m) => m.description)];
+    for (const text of texts) {
+      for (const [word] of text.matchAll(/\b(?:open|save|log|update|plan|get|search|add)_[a-z]+\b/g)) expect(tools.has(word), word).toBe(true);
+      for (const [, name] of text.matchAll(/\bcoach\.([a-zA-Z]+)/g)) expect(methods.has(name), name).toBe(true);
     }
   });
 

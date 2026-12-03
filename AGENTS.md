@@ -72,4 +72,5 @@ Details and reasons are in `docs/plan.md`.
 - **One week at a time:** a program holds a goal and a run of weeks, but only the current week has workouts.
 - **Injury safety:** each injury lists patterns and exercises to avoid, and planning and exercise search return warnings against active injuries.
 - **Instructions:** one `instructions/` package holds every tool name, description and the guide, and the Claude skill is generated from it.
+- **Writes:** six read-only tools, and one `execute` tool that runs a model-written script against a typed `coach.*` API in a Dynamic Worker (the `LOADER` binding) with no network. It replaced the nine write tools.
 - **Not in this build:** nutrition, the voice client, video form feedback, a widget, importing a large open exercise dataset.

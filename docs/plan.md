@@ -30,20 +30,21 @@ One Worker, `day24-coach`, in `workers/coach`. It follows Dumpling (Day 13) file
 | **Memory: who writes** | Tools with narrow fields, filed by code. Never free-form writes to memory files | The agent-memory skill's rule: free-form writes are how a message talks its way into long-term memory |
 | **Memory: structure** | Structured tables for what code must reason about (injuries, plans, logs). A markdown vault for what the coach has learned (`USER.md`, `MEMORY.md`, session notes), with versions | Injury checks need real fields. Coaching lessons are prose |
 | **Reflection** | After a workout is logged and things go quiet, the Durable Object's alarm runs one Opus call with structured output and files lessons into the vault. Consolidation merges them later | The Sous brain's loop. It's optional at runtime: with no `ANTHROPIC_API_KEY` the tools all still work |
-| **One week at a time** | A program holds a goal and a run of weeks, but only the current week has workouts. `plan_week` writes one week | From the brief: the person never sees next month |
+| **One week at a time** | A program holds a goal and a run of weeks, but only the current week has workouts. `coach.planWeek` writes one week | From the brief: the person never sees next month |
 | **Injury safety** | Each injury lists movement patterns and exercises to avoid. Planning and exercise search check against active injuries and return warnings | From the brief: warn before repeating what caused an injury |
 | **Instructions** | One `instructions/` package holds every tool name, description and the guide `open_coach` returns. The Claude skill is generated from it | Dumpling's pattern. Tool descriptions stay short and stable, the guide is where tuning happens |
+| **Writes: one execute tool** | Six read-only tools, and one `execute` tool that runs a script the model writes against a typed `coach.*` API in a Dynamic Worker with no network. The nine write tools it replaced are its methods | One call can chain steps (search, plan, read back) instead of one round trip each, and only the values the script returns come back. Reads stay separate so ChatGPT never asks to approve a lookup. Card 485 |
 
 ## Memory structure
 
 | Where | What | Written by |
 | --- | --- | --- |
-| `profile` (in `USER.md` frontmatter) | Goals, sports, experience, days a week, session length, equipment, a coach or athlete they like | `save_profile` |
-| `USER.md` body | Their own words, plus `## Learned` | The REST API for their part, `remember` and reflection for the learned part |
+| `profile` (in `USER.md` frontmatter) | Goals, sports, experience, days a week, session length, equipment, a coach or athlete they like | `coach.saveProfile` |
+| `USER.md` body | Their own words, plus `## Learned` | The REST API for their part, `coach.remember` and reflection for the learned part |
 | `MEMORY.md` | `## Lessons`: how to coach this person | Reflection only |
-| `injuries` table | Area, side, cause, status, severity, dates, patterns and exercises to avoid, rehab notes | `log_injury`, `update_injury` |
-| `programs`, `weeks`, `workouts`, `workout_items` | The plan, one week at a time | `plan_week`, `update_workout` |
-| `set_logs` and workout feedback | What was done: sets, load, effort, pain | `log_workout`, `log_set` |
+| `injuries` table | Area, side, cause, status, severity, dates, patterns and exercises to avoid, rehab notes | `coach.logInjury`, `coach.updateInjury` |
+| `programs`, `weeks`, `workouts`, `workout_items` | The plan, one week at a time | `coach.planWeek`, `coach.updateWorkout` |
+| `set_logs` and workout feedback | What was done: sets, load, effort, pain | `coach.logWorkout`, `coach.logSet` |
 | `sessions/<date>-<id>.md` | One note per logged workout: a summary and what was learned | Reflection |
 | `file_versions` | Every change to a vault note, with who and when | Code |
 
@@ -52,18 +53,12 @@ One Worker, `day24-coach`, in `workers/coach`. It follows Dumpling (Day 13) file
 | Tool | Does |
 | --- | --- |
 | `open_coach` | Call first. Returns the guide, profile, lessons, active injuries, today and this week |
-| `save_profile` | Stores onboarding answers |
-| `remember` | Saves one lasting fact about the person |
 | `recall` | Searches memory, past sessions and injuries |
 | `search_exercises` | Searches the catalogue and their own exercises, flagging anything an active injury rules out |
 | `get_exercise` | One exercise in full: instructions, cues, substitutes |
-| `add_exercise` | Adds one of their own |
-| `log_injury`, `update_injury` | Records an injury and how it changes |
-| `plan_week` | Writes one week of workouts, returning injury warnings |
 | `get_week` | This week, or a past one |
-| `update_workout` | Moves, edits, swaps an exercise or skips |
-| `log_workout`, `log_set` | Records what was done, whole workout or set by set |
 | `get_history` | Past performance for an exercise or a date range |
+| `execute` | Runs a script against `coach.*`, the only way to save: `saveProfile`, `remember`, `addExercise`, `logInjury`, `updateInjury`, `planWeek`, `updateWorkout`, `logWorkout`, `logSet`, plus the reads |
 
 ## Tasks
 

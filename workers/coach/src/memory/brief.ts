@@ -100,7 +100,7 @@ export function buildBrief(sql: SqlStorage, training: BriefTraining, now: Date):
     { heading: "Last logged", body: or(training.recent, "Nothing logged yet.") },
     {
       heading: "Onboarding",
-      body: onboardedOn ? `Done on ${onboardedOn}.` : "Needed: ask the onboarding questions from the guide, then save_profile and log_injury, before planning.",
+      body: onboardedOn ? `Done on ${onboardedOn}.` : "Needed: ask the onboarding questions from the guide, then save them with execute (coach.saveProfile and coach.logInjury), before planning.",
     },
   ];
   return render(fit(sections, MAX_BRIEF_CHARS));

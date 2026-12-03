@@ -18,6 +18,8 @@
     "bindings": [{ "name": "USER_COACH", "class_name": "UserCoach" }]
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["UserCoach"] }],
+  // Dynamic Workers: the execute tool runs the model's script in a fresh isolate with no network.
+  "worker_loaders": [{ "binding": "LOADER" }],
   // OAuth clients, grants and tokens for MCP sign-in. The namespace is called day24-oauth.
   "kv_namespaces": [{ "binding": "OAUTH_KV", "id": "4f067dcb027a4362b467508a72ae01f9" }],
   "routes": [

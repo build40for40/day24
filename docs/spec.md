@@ -21,6 +21,7 @@ web or phone ─ WorkOS access token ─▶ build40for40.com/day24/api/* ─▶ 
 | Worker name | `day24-coach` |
 | Durable Object | class `UserCoach`, binding `USER_COACH`, migration tag `v1` with `new_sqlite_classes: ["UserCoach"]`, named by WorkOS user id (`sub`) |
 | KV | binding `OAUTH_KV`, id `4f067dcb027a4362b467508a72ae01f9` (OAuth clients, grants, tokens) |
+| Worker loader | binding `LOADER` (`worker_loaders`), the Dynamic Workers that run `execute` scripts |
 | Vars | `WORKOS_CLIENT_ID=client_01M6E5ZDQ9XBYYE28XYN7H3XTJ`, `MCP_RESOURCE=https://day24.build40for40.com/mcp`, `REFLECTION_MODEL=claude-opus-5-5` |
 | Secrets | `ANTHROPIC_API_KEY`, `WORKOS_API_KEY`. Neither is required to start: typed in `src/env.d.ts` as in Dumpling |
 | `account_id`, compatibility | `9b4d3e616e55585a0ae844f424717b43`, `2026-11-04`, flags `nodejs_compat`, `global_fetch_strictly_public` |
@@ -35,7 +36,7 @@ Request handling, as Dumpling's `index.ts`:
 - Consent page copy says "Coach" where Dumpling says "Dumpling" (see open questions). Token props are `{ sub, client? }`.
 - MCP is stateless: `createMcpHandler(createCoachServer, { route: "/mcp", allowedHostnames: ["day24.build40for40.com"] })`, a new `McpServer` per request.
 
-Logs are JSON lines with ids, counts and timings only, never what anyone said or what's in memory: `coach_tool` `{tool, ms, error?}`, `mcp_sign_in` `{client_id}`, `coach_reflection`, `coach_reflection_failed`, `coach_reflection_skipped`, `coach_consolidation`, `coach_consolidation_failed`.
+Logs are JSON lines with ids, counts and timings only, never what anyone said or what's in memory: `coach_tool` `{tool, ms, calls?, error?}`, `mcp_sign_in` `{client_id}`, `coach_reflection`, `coach_reflection_failed`, `coach_reflection_skipped`, `coach_consolidation`, `coach_consolidation_failed`.
 
 ## 2. SQLite schema (migration 1)
 
@@ -270,13 +271,13 @@ A logged set: `reps` (int 0 to 999), `load_kg`, `duration_s`, `distance_m`, `rpe
 
 | Note | Frontmatter | Body | Written by |
 | --- | --- | --- | --- |
-| `USER.md` (kind `user`) | the `Profile` (section 9) | their own text, then `## Learned` | `save_profile`, `PATCH /me` (profile and about), `remember` and reflection (Learned) |
+| `USER.md` (kind `user`) | the `Profile` (section 9) | their own text, then `## Learned` | `coach.saveProfile`, `PATCH /me` (profile and about), `coach.remember` and reflection (Learned) |
 | `MEMORY.md` (kind `memory`) | `{}` | `# Memory`, then `## Lessons` | reflection and consolidation only; created on the first lesson |
 | `sessions/<date>-<workout id>.md` (kind `session`) | `{ workout_id, date, kind, title, status, injury_signals: string[] }` | `# <title>, <Thursday 3 December 2026>`, the summary, `## Done` (the rendered log), `## Learned about them`, `## Lessons`, `## Injury signals` (empty sections left out) | reflection |
 
 Learned lines carry their source so they can be traced and rerun idempotently:
 
-- `remember`: `- <fact> (remembered 2026-12-03)`. Skipped, returning `saved: false`, when a line with the same text (case-insensitive, tags stripped) is already there.
+- `coach.remember`: `- <fact> (remembered 2026-12-03)`. Skipped, returning `saved: false`, when a line with the same text (case-insensitive, tags stripped) is already there.
 - Reflection: `- <fact> ([[sessions/2026-12-03-wk_abc123defg]])`. A rerun replaces that session's lines (Dumpling's `sessionEntries`).
 - Consolidation rewrites the lists without tags. `entryText` strips `- `, a trailing ` ([[...]])` and a trailing ` (remembered YYYY-MM-DD)`.
 
@@ -293,7 +294,7 @@ Learned lines carry their source so they can be traced and rerun idempotently:
 5. **Today**: every workout dated today, rendered in full by `renderWorkout`, or `Nothing planned today.`
 6. **This week**: `renderWeekGlance`: program and focus, then one `renderWorkoutLine` per workout, or `No plan for this week yet.`
 7. **Last logged**: the three most recent done or skipped workouts by date, one `renderWorkoutLine` each with RPE, pain and feedback cut at 200 characters, or `Nothing logged yet.`
-8. **Onboarding**: `Needed: ask the onboarding questions from the guide, then save_profile and log_injury, before planning.` or `Done on 2026-12-03.`
+8. **Onboarding**: `Needed: ask the onboarding questions from the guide, then save them with execute (coach.saveProfile and coach.logInjury), before planning.` or `Done on 2026-12-03.`
 
 ## 6. Injury safety
 
@@ -329,69 +330,77 @@ export interface InjuryWarning {
 - `Back squat: "Left knee" (in_x, recovering) says to avoid squat movements.`
 - `Back squat loads the knee, and "Left knee" (in_x, recovering, left side) is there.`
 
-`renderWarnings` returns `Injury warnings (the plan was saved, decide whether to change it):` plus one `- <text>` line each, or `""` when there are none. Warnings never block a write: `plan_week`, `update_workout` and `log_injury` save first and warn after; `search_exercises` and `get_exercise` list conflicting exercises with their warnings rather than hiding them.
+`renderWarnings` returns `Injury warnings (the plan was saved, decide whether to change it):` plus one `- <text>` line each, or `""` when there are none. Warnings never block a write: `coach.planWeek`, `coach.updateWorkout` and `coach.logInjury` save first and warn after; `search_exercises` and `get_exercise` list conflicting exercises with their warnings rather than hiding them.
 
 ## 7. MCP tools
 
-Every tool returns compact readable text with ids, never a JSON dump. A `CoachError` comes back as `{ content: [text(error.message)], isError: true }`. Input schemas are the zod schemas in `contract.ts` (section 9); each top-level field gets `.describe(tool.inputs[field])` from `@day24/instructions`. Annotations:
+Six read-only tools return compact readable text with ids, never a JSON dump. Every write goes through one more tool, `execute`, which runs a short script the model writes against the `coach.*` API. A `CoachError` from a read tool comes back as `{ content: [text(error.message)], isError: true }`. Input schemas are the zod schemas in `contract.ts` (section 9); each top-level field gets `.describe(tool.inputs[field])` from `@day24/instructions`. Annotations:
 
 | Name | readOnlyHint | destructiveHint | idempotentHint | openWorldHint |
 | --- | --- | --- | --- | --- |
 | `read` | true | false | true | false |
-| `write` | false | false | false | false |
-| `change` | false | false | true | false |
-| `replace` | false | true | true | false |
+| `script` | false | true | false | false |
 
-| Tool | Title | Description (first draft) | Input | Ann. |
+| Tool | Title | Description | Input | Ann. |
 | --- | --- | --- | --- | --- |
 | `open_coach` | Open the coach | Opens the person's coach: how to coach them, their profile, injuries, today and this week. Call it first in every conversation, before replying. | `{}` | read |
-| `save_profile` | Save their profile | Saves what you learned in onboarding: goals, sports, level, days and minutes, equipment and who inspires them. Send only what changed. | `profilePatch` | change |
-| `remember` | Remember a fact | Saves one lasting fact about the person, like a schedule, a preference or a past result. Not for injuries (log_injury) or workouts (log_workout). | `rememberInput` | change |
 | `recall` | Search their memory | Searches everything remembered: notes, past sessions, injuries and workout feedback. Use a few plain words. | `recallInput` | read |
 | `search_exercises` | Find exercises | Searches the exercise library and their own exercises by words and filters, flagging anything an injury rules out. | `exerciseQuery` | read |
 | `get_exercise` | Get an exercise | One exercise in full: how to do it, cues, substitutes and any injury warnings. | `getExerciseInput` | read |
-| `add_exercise` | Add their own exercise | Adds an exercise the library doesn't have, so it can go in a plan and be logged. Search first. | `exerciseInput` | write |
-| `log_injury` | Log an injury | Records an injury, past or present, with what to avoid, and flags anything in this week's plan it conflicts with. | `injuryInput` | write |
-| `update_injury` | Update an injury | Changes an injury as it gets better or worse: status, severity, what to avoid, rehab notes. | `updateInjuryInput` | change |
-| `plan_week` | Plan the week | Writes one week of workouts in one call, replacing that week's still-planned workouts and keeping done ones. Returns injury warnings. | `planWeekInput` | replace |
 | `get_week` | Show a week | Shows this week's plan, or another week's, with every workout and what was logged. | `getWeekInput` | read |
-| `update_workout` | Change a workout | Moves, edits, skips or swaps exercises in one planned workout. Returns injury warnings. | `updateWorkoutInput` | change |
-| `log_workout` | Log a workout | Records how a workout went: done or skipped, effort, time, pain, feedback and optionally its sets. Also logs a workout that wasn't planned. | `logWorkoutInput` | write |
-| `log_set` | Log a set | Records one set as they go: reps, load, time or distance, effort and pain. | `logSetInput` | write |
 | `get_history` | Show history | Past performance for one exercise, or logged workouts over a date range. | `historyQuery` | read |
+| `execute` | Save to the coach | Runs a short JavaScript function against the coach.* API: every save and change goes through here. Chain several steps in one call, like searching exercises, planning the week and reading back the ids. | `{ code }` | script |
 
-What each returns (renderers in brackets) and its errors:
+What each read tool returns (renderers in brackets) and its errors:
 
 | Tool | Returns | Errors |
 | --- | --- | --- |
 | `open_coach` | the brief (section 5) | none |
-| `save_profile` | `Saved their profile.` + `renderProfile` + `Onboarding: done.` or `Onboarding: still need goals, days a week and session length.` (naming only what's missing) | `nothing_to_change` |
-| `remember` | `Remembered.` or `Already known.` | none |
 | `recall` | `renderRecall`: `## <ref>` then text, per hit | none |
 | `search_exercises` | `renderExerciseHits`: `- <slug> · <name> · <modality>, <pattern> · <equipment>` per hit, warnings indented under it, `(custom)` on their own. `No exercises match. Try fewer words or filters.` | `invalid_input` when no query and no filter |
 | `get_exercise` | `renderExercise`: name, slug, source, modality, pattern, muscles, equipment, load kind, metrics, difficulty, overview, numbered steps, cues, substitutes (slug and name), trains, then `renderWarnings` | `exercise_not_found` |
-| `add_exercise` | `Added <name> as <slug>.` + `renderWarnings` | `exercise_exists` |
-| `log_injury` | `Logged injury <id>.` + `renderInjury` + `renderWarnings` for this week's planned items | none |
-| `update_injury` | `Updated injury <id>.` + `renderInjury` | `injury_not_found`, `nothing_to_change` |
-| `plan_week` | `Planned the week of Mon 30 Nov: 5 workouts. Replaced 4 planned, kept 1 done.` + `renderWeek` + `renderWarnings` | `program_required`, `week_out_of_range`, `date_outside_week`, `unknown_exercises` |
 | `get_week` | `renderWeek`, or `No plan for the week of Mon 7 Dec yet.` | none |
-| `update_workout` | `Updated <id>.` + `renderWorkout` + `renderWarnings` | `workout_not_found`, `workout_done`, `date_outside_week`, `unknown_exercises`, `item_not_found`, `nothing_to_change`, `invalid_input` |
-| `log_workout` | `Logged <id> as done.` + `renderWorkout` | `workout_not_found`, `date_in_future`, `unknown_exercises`, `item_not_found`, `invalid_input` |
-| `log_set` | `Logged set 2 of Back squat in <workout id>: 8 × 80 kg, RPE 8. 2 of 4 planned sets left.` (`renderLogSet`) | `workout_not_found`, `item_not_found`, `unknown_exercises`, `invalid_input` |
 | `get_history` | `renderHistory` | `exercise_not_found` |
+
+### execute
+
+`execute` takes `{ code }`: an async arrow function in plain JavaScript, at most 20,000 characters. `mcp/api.ts` runs it with `DynamicWorkerExecutor` from `@cloudflare/codemode`, through the `LOADER` worker loader binding, in a fresh isolate with `globalOutbound: null` (no `fetch` or `connect`), no env and a 30 second timeout. The only thing in scope is `coach`, whose methods are host functions bound to the signed-in person's `UserCoach` stub, so a script can't name another person, see the WorkOS id or reach a secret.
+
+Each `coach.<method>(input)` takes one object, checks it against the contract schema (`coach.<method>: <zod's message>` on failure, before anything reaches the coach), calls the `UserCoach` RPC method and resolves to its structured result. A `CoachError` throws `coach.<method>: <message>`. Each call is its own transaction, so a script that throws keeps what the calls before it saved.
+
+The tool's description is `executeToolDescription(API_TYPES)`: the short description, how to write a script, an example, then TypeScript declarations generated by `generateTypesFromJsonSchema` from each method's described input schema, with the `@param` lines and `unknown` output types the generator adds removed.
+
+It returns, as text: the returned value as compact JSON (a string as it is, `Done.` for nothing), cut down with `truncateResult` when it's large, then `Logs:` and the `console` lines. On an error, `isError: true` and `Error: <message>` followed by `Finished before it, and saved: coach.x, coach.y.` or `Nothing ran before it.` It logs `{ event: "coach_tool", tool: "execute", ms, calls, error? }`, where `calls` lists the methods that finished.
+
+| Method | Input | Resolves to |
+| --- | --- | --- |
+| `saveProfile` | `profilePatch` | `PublicProfile` |
+| `remember` | `rememberInput` | `{ saved }` |
+| `recall` | `recallInput` | `RecallHit[]` |
+| `searchExercises` | `exerciseQuery`, with a query or a filter | `ExerciseHit[]` |
+| `getExercise` | `getExerciseInput` | `{ exercise, warnings }` |
+| `addExercise` | `exerciseInput` | `{ exercise, warnings }` |
+| `logInjury` | `injuryInput` | `{ injury, warnings }` for this week's planned items |
+| `updateInjury` | `updateInjuryInput` | `Injury` |
+| `planWeek` | `planWeekInput` | `PlanWeekResult` |
+| `getWeek` | `getWeekInput` | `{ week_start, today, week }` |
+| `updateWorkout` | `updateWorkoutInput` | `{ workout, warnings }` |
+| `logWorkout` | `logWorkoutInput` | `WorkoutView` |
+| `logSet` | `logSetInput` | `LogSetResult` |
+| `getHistory` | `historyQuery` | `History` |
 
 `renderWorkoutLine`: `Thu 3 Dec · wk_x · gym · Lower body strength · planned · ~60 min` (logged ones add `· RPE 7 · pain 2/10 · "<feedback>"`). `renderWorkout`: that line, `Notes: ...`, one line per item `  A1 it_x back-squat (Back squat): <prescription>. <note>` (label is block plus index within the block, or `-` with no block), then `Logged:` and `Sets:` grouped by exercise when there are any. `renderWeek`: `Week of Mon 30 Nov 2026 (2026-11-30 to 2026-12-06)`, `Program: <title> (<id>). Goal: <goal>`, `Focus: ...`, then each `renderWorkout`.
 
-### Tool rules
+### Rules
 
-- **plan_week**: `week_start` (default this week) is normalised to its Monday and must be this week or next, else `week_out_of_range`. Every workout `date` must fall in that week (`date_outside_week`, naming the date). Every `exercise_slug` must resolve to the catalogue or a custom exercise, else `unknown_exercises` with `slugs` and the message `Unknown exercises: x, y. Use search_exercises, or add_exercise for their own.` Program: with no active program and no `program_title`, `program_required`; a `program_title` matching the active one (trimmed, case-insensitive) updates its goal when given; a different title ends the active program (`ended_on` = the day before `week_start`) and starts a new one (`started_on` = `week_start`). Then, in one transaction: upsert the week row (`focus` when given), delete that week's `planned` workouts and their items, insert the new ones with `position` in input order per date. `done` and `skipped` workouts stay. An empty `workouts` list clears the week's plan. Warnings cover every new item. The program a week belongs to goes by dates, not by which one is newest: planning next week under a new `program_title` gives the old program an `ended_on` of this Sunday, and it stays this week's program until then.
-- **update_workout**: needs at least one field besides `workout_id` (`nothing_to_change`). A `done` workout can't be changed (`workout_done`: `It's already logged. Use log_workout to correct it.`). `date` must stay in the workout's week. `items` replaces all items; `swaps` swaps one item's exercise and keeps its prescription, setting its note to `Swapped from <old name>: <reason>.` followed by any old note. Sending both is `invalid_input`. `status` may be `planned` or `skipped`. It never schedules a reflection. Setting a skipped workout back to `planned` clears what was logged on it (`logged_at`, effort, pain, feedback and any pending reflection).
-- **log_workout**: with `workout_id`, logs that workout. Without it, `kind` and `title` are required and `date` defaults to today; it creates a workout with `planned = 0` at the end of that day (creating the week row with the active program, or none, when missing). `date` after today is `date_in_future`. With `workout_id`, a `date` moves the workout there, and without one a workout dated after today moves to today. `status` defaults to `done`. `as_planned: true` writes one set per prescribed set of each item from its prescription (reps = `reps_max`); it needs a planned workout and can't go with `sets` or `skipped` (`invalid_input`). `sets` or `as_planned` replace all existing set logs of that workout; leaving both out keeps them. Each set needs `item_id` (of this workout) or `exercise_slug`. Logging again updates the fields sent.
-- **log_set**: needs `item_id`, or `workout_id` with `exercise_slug`, and at least one of reps, load_kg, duration_s, distance_m (`invalid_input`). It marks a `planned` or `skipped` workout `done`, and moves one dated after today to today, as `log_workout` does without a `date`. `set_number` is the next for that exercise in that workout.
-- Every `log_workout` and `log_set` sets, in the same transaction, `logged_at = now` (if unset), `reflect_after = now + REFLECT_QUIET_MINUTES`, `reflected_at = NULL`, `reflection_error = NULL`, `reflection_attempts = 0`, then the RPC method calls `setNextAlarm()`.
+- **planWeek**: `week_start` (default this week) is normalised to its Monday and must be this week or next, else `week_out_of_range`. Every workout `date` must fall in that week (`date_outside_week`, naming the date). Every `exercise_slug` must resolve to the catalogue or a custom exercise, else `unknown_exercises` with `slugs` and the message `Unknown exercises: x, y. Use search_exercises, or coach.addExercise for their own.` Program: with no active program and no `program_title`, `program_required`; a `program_title` matching the active one (trimmed, case-insensitive) updates its goal when given; a different title ends the active program (`ended_on` = the day before `week_start`) and starts a new one (`started_on` = `week_start`). Then, in one transaction: upsert the week row (`focus` when given), delete that week's `planned` workouts and their items, insert the new ones with `position` in input order per date. `done` and `skipped` workouts stay. An empty `workouts` list clears the week's plan. Warnings cover every new item. The program a week belongs to goes by dates, not by which one is newest: planning next week under a new `program_title` gives the old program an `ended_on` of this Sunday, and it stays this week's program until then.
+- **updateWorkout**: needs at least one field besides `workout_id` (`nothing_to_change`). A `done` workout can't be changed (`workout_done`: `It's already logged. Use coach.logWorkout to correct it.`). `date` must stay in the workout's week. `items` replaces all items; `swaps` swaps one item's exercise and keeps its prescription, setting its note to `Swapped from <old name>: <reason>.` followed by any old note. Sending both is `invalid_input`. `status` may be `planned` or `skipped`. It never schedules a reflection. Setting a skipped workout back to `planned` clears what was logged on it (`logged_at`, effort, pain, feedback and any pending reflection).
+- **logWorkout**: with `workout_id`, logs that workout. Without it, `kind` and `title` are required and `date` defaults to today; it creates a workout with `planned = 0` at the end of that day (creating the week row with the active program, or none, when missing). `date` after today is `date_in_future`. With `workout_id`, a `date` moves the workout there, and without one a workout dated after today moves to today. `status` defaults to `done`. `as_planned: true` writes one set per prescribed set of each item from its prescription (reps = `reps_max`); it needs a planned workout and can't go with `sets` or `skipped` (`invalid_input`). `sets` or `as_planned` replace all existing set logs of that workout; leaving both out keeps them. Each set needs `item_id` (of this workout) or `exercise_slug`. Logging again updates the fields sent.
+- **logSet**: needs `item_id`, or `workout_id` with `exercise_slug`, and at least one of reps, load_kg, duration_s, distance_m (`invalid_input`). It marks a `planned` or `skipped` workout `done`, and moves one dated after today to today, as `logWorkout` does without a `date`. `set_number` is the next for that exercise in that workout.
+- Every `logWorkout` and `logSet` sets, in the same transaction, `logged_at = now` (if unset), `reflect_after = now + REFLECT_QUIET_MINUTES`, `reflected_at = NULL`, `reflection_error = NULL`, `reflection_attempts = 0`, then the RPC method calls `setNextAlarm()`.
 - **get_history**: with `exercise_slug` (must resolve, else `exercise_not_found`), the last `limit` (default 10, max 50) workouts with sets of it, newest first, each `Thu 3 Dec · wk_x: 8 × 80 kg, 8 × 80 kg, 6 × 85 kg`, then `Best: 100 kg × 5 on 2026-11-20` (heaviest load, then most reps; for unloaded exercises most reps, longest duration or distance). Without it, done and skipped workouts from `from` (default `to` minus 27 days) to `to` (default today), filtered by `kind`, newest first, as `renderWorkoutLine`.
-- **search_exercises**: needs `query` or at least one filter. Words are lowercase tokens of 2+ characters; per word: name or alias 3, slug, pattern, modality, muscles, equipment or trains 2, overview or cues 1. Filters are exact; `equipment` keeps exercises whose equipment is all in the list or `bodyweight`; `area` keeps exercises whose `body_areas_stressed` include it. Sort by score, then name. `limit` defaults to 10. With no query, sort by name.
-- **remember** refuses nothing by itself, but the guide and tool description say what never to store.
+- **search_exercises** and **searchExercises**: need `query` or at least one filter. Words are lowercase tokens of 2+ characters; per word: name or alias 3, slug, pattern, modality, muscles, equipment or trains 2, overview or cues 1. Filters are exact; `equipment` keeps exercises whose equipment is all in the list or `bodyweight`; `area` keeps exercises whose `body_areas_stressed` include it. Sort by score, then name. `limit` defaults to 10. With no query, sort by name.
+- **remember** refuses nothing by itself, but the guide and the method's description say what never to store.
 
 ## 8. REST API
 
@@ -411,10 +420,10 @@ Base `https://build40for40.com/day24/api`. Every route needs `Authorization: Bea
 | `GET /weeks/current` | | `200 { week_start, today, week: WeekView or null }` | |
 | `GET /weeks/:week_start` | any date, normalised to its Monday | `200 { week_start, today, week }` | `400 invalid_date` |
 | `GET /workouts/:id` | | `200 { workout: WorkoutView }` | `404 workout_not_found` |
-| `PATCH /workouts/:id` | `UpdateWorkoutInput` without `workout_id` | `200 { workout, warnings }` | as `update_workout` |
-| `POST /workouts` | `LogWorkoutInput` without `workout_id`: an unplanned workout | `201 { workout }` | as `log_workout` |
-| `POST /workouts/:id/log` | `LogWorkoutInput` without `workout_id` | `200 { workout }` | as `log_workout` |
-| `POST /workouts/:id/sets` | `LogSetInput` without `workout_id` | `201 { set, workout }` | as `log_set` |
+| `PATCH /workouts/:id` | `UpdateWorkoutInput` without `workout_id` | `200 { workout, warnings }` | as `coach.updateWorkout` |
+| `POST /workouts` | `LogWorkoutInput` without `workout_id`: an unplanned workout | `201 { workout }` | as `coach.logWorkout` |
+| `POST /workouts/:id/log` | `LogWorkoutInput` without `workout_id` | `200 { workout }` | as `coach.logWorkout` |
+| `POST /workouts/:id/sets` | `LogSetInput` without `workout_id` | `201 { set, workout }` | as `coach.logSet` |
 | `GET /history` | `?exercise=&from=&to=&kind=&limit=` | `200 History` | `exercise_not_found`, `invalid_input` |
 | `GET /notes` | `?kind=user,memory,session` | `200 { notes: NoteSummary[] }`, newest first | `400 invalid_kind` |
 | `GET /notes/<path>` | | `200 NoteView` | `404 note_not_found` |
@@ -647,8 +656,6 @@ export function renderWorkoutLine(workout: WorkoutSummary): string;
 export function renderWorkout(workout: WorkoutView): string;
 export function renderWeek(week: WeekView | null, weekStart: string): string;
 export function renderWeekGlance(week: WeekView | null, weekStart: string): string;
-export function renderPlanResult(result: PlanWeekResult): string;   // the summary line, renderWeek, renderWarnings
-export function renderLogSet(result: LogSetResult): string;
 export function renderHistory(history: History): string;
 ```
 
@@ -747,18 +754,22 @@ The reflection task adds `fakeReflection` (a raw `Reflection`, untidy on purpose
 
 ```ts
 export const CONNECTOR_NAME: string;                 // "Coach" until the team names it
-export const TOOL_NAMES: { open: "open_coach"; saveProfile: "save_profile"; remember: "remember"; recall: "recall";
-  searchExercises: "search_exercises"; getExercise: "get_exercise"; addExercise: "add_exercise"; logInjury: "log_injury";
-  updateInjury: "update_injury"; planWeek: "plan_week"; getWeek: "get_week"; updateWorkout: "update_workout";
-  logWorkout: "log_workout"; logSet: "log_set"; getHistory: "get_history" };
+export const TOOL_NAMES: { open: "open_coach"; recall: "recall"; searchExercises: "search_exercises"; getExercise: "get_exercise";
+  getWeek: "get_week"; getHistory: "get_history"; execute: "execute" };
+export const API_NAMES: { saveProfile: "saveProfile"; remember: "remember"; recall: "recall"; searchExercises: "searchExercises";
+  getExercise: "getExercise"; addExercise: "addExercise"; logInjury: "logInjury"; updateInjury: "updateInjury"; planWeek: "planWeek";
+  getWeek: "getWeek"; updateWorkout: "updateWorkout"; logWorkout: "logWorkout"; logSet: "logSet"; getHistory: "getHistory" };
 export interface CoachTool {
   name: string; title: string; description: string;
   inputs: Record<string, string>;                    // one description per top-level input field, keys exactly the contract schema's
   annotations: { readOnlyHint: boolean; destructiveHint: boolean; idempotentHint: boolean; openWorldHint: boolean };
 }
-export const OPEN_COACH_TOOL: CoachTool;  // and SAVE_PROFILE_TOOL, REMEMBER_TOOL, RECALL_TOOL, SEARCH_EXERCISES_TOOL, GET_EXERCISE_TOOL,
-// ADD_EXERCISE_TOOL, LOG_INJURY_TOOL, UPDATE_INJURY_TOOL, PLAN_WEEK_TOOL, GET_WEEK_TOOL, UPDATE_WORKOUT_TOOL, LOG_WORKOUT_TOOL, LOG_SET_TOOL, GET_HISTORY_TOOL
-export const COACH_TOOLS: readonly CoachTool[];      // all 15, in section 7's order
+export interface CoachMethod { name: ApiName; description: string; returns: string; inputs: Record<string, string> }
+export const OPEN_COACH_TOOL: CoachTool;  // and RECALL_TOOL, SEARCH_EXERCISES_TOOL, GET_EXERCISE_TOOL, GET_WEEK_TOOL, GET_HISTORY_TOOL, EXECUTE_TOOL
+export const COACH_TOOLS: readonly CoachTool[];      // all 7, in section 7's order
+export const SAVE_PROFILE_METHOD: CoachMethod;       // and REMEMBER_, ADD_EXERCISE_, LOG_INJURY_, UPDATE_INJURY_, PLAN_WEEK_, UPDATE_WORKOUT_, LOG_WORKOUT_, LOG_SET_METHOD
+export const COACH_API: readonly CoachMethod[];      // all 14, the read methods borrowing their tool's wording
+export function executeToolDescription(types: string): string;
 export const NEVER_STORE: string;                    // Dumpling's list
 export const SERVER_INSTRUCTIONS: string;            // ChatGPT may keep only 512 characters: open_coach first, one week at a time, log what they report, never store secrets
 export const OPEN_COACH_GUIDE: string;
@@ -767,21 +778,21 @@ export const SKILL_NAME: string; export const SKILL_DESCRIPTION: string; export 
 export const CUSTOM_INSTRUCTIONS: { claude: string; chatgpt: string };
 ```
 
-`src/skill.ts` writes `plugin/skills/<SKILL_NAME>/SKILL.md` as in Dumpling. Tool descriptions start from section 7 and stay short and stable; tuning goes in the guide. A wiring test checks each tool's `inputs` keys equal its contract schema's keys.
+`src/skill.ts` writes `plugin/skills/<SKILL_NAME>/SKILL.md` as in Dumpling. Tool descriptions start from section 7 and stay short and stable; tuning goes in the guide. The guide's "Saving with execute" section teaches the `coach.*` API. A wiring test checks each tool's `inputs` keys equal its contract schema's keys.
 
 First draft of `OPEN_COACH_GUIDE`, to be written up as headed sections:
 
 - You're their coach. They trained seriously once, have less time now and want a coach like the ones they had. Assume they aren't a beginner: talk like a coach, not a textbook.
 - Call `open_coach` at the start of every conversation, before replying. Everything below Where they are now is current.
-- If Onboarding says needed, ask a short series of questions, two or three at a time, not a form: goals; sports and how they play them; days a week, minutes a session and which days; equipment and where they train; injuries past and present, what caused them and what still hurts; a coach or athlete they like and why. Then call `save_profile`, and `log_injury` once per injury, before planning anything.
-- Plan one week at a time with `plan_week`, in one call, never further ahead. Fit it to their days, minutes and equipment, balance tennis with gym and mobility, and keep hard days apart.
+- If Onboarding says needed, ask a short series of questions, two or three at a time, not a form: goals; sports and how they play them; days a week, minutes a session and which days; equipment and where they train; injuries past and present, what caused them and what still hurts; a coach or athlete they like and why. Then save it in one `execute` call: `coach.saveProfile`, and `coach.logInjury` once per injury, before planning anything.
+- Plan one week at a time with `coach.planWeek`, in one call, never further ahead. Fit it to their days, minutes and equipment, balance tennis with gym and mobility, and keep hard days apart.
 - Check Injuries before planning. Leave out what an injury says to avoid, put rehab for the injured area in, and still train around it. When you swap something, say why in a few words.
-- Read the warnings a tool returns. They don't stop anything: you decide, and tell them when you've kept something an injury flags.
+- Read the warnings a call returns. They don't stop anything: you decide, and tell them when you've kept something an injury flags.
 - Keep replies short. The plan lives in the tools: give today's session or the change you made, not the whole week, unless they ask.
-- Log what they report as they report it: a set with `log_set`, a whole session with `log_workout` (with `as_planned` when it went as planned), pain and how it felt included. Log a session they did that wasn't planned too.
-- New pain or a niggle: ask where and how bad, then `log_injury` or `update_injury`. Move an injury to recovering or healed when they say it's better.
-- Use `remember` for lasting facts that aren't a profile field, an injury or a workout. Use `recall` when they refer back to something.
-- Use exercise slugs exactly as `search_exercises` returns them. When the library hasn't got something, `add_exercise` it.
+- Log what they report as they report it: a set with `coach.logSet`, a whole session with `coach.logWorkout` (with `as_planned` when it went as planned), pain and how it felt included. Log a session they did that wasn't planned too.
+- New pain or a niggle: ask where and how bad, then `coach.logInjury` or `coach.updateInjury`. Move an injury to recovering or healed when they say it's better.
+- Use `coach.remember` for lasting facts that aren't a profile field, an injury or a workout. Use `recall` when they refer back to something.
+- Use exercise slugs exactly as `search_exercises` returns them. When the library hasn't got something, `coach.addExercise` it.
 - Today and the week run on UK time, as Now says.
 - Never store card or bank numbers, passwords, codes or ID numbers. You're not a doctor: for anything serious, sharp or getting worse, tell them to see a physio or GP.
 
@@ -789,7 +800,7 @@ First draft of `OPEN_COACH_GUIDE`, to be written up as headed sections:
 
 | When | What |
 | --- | --- |
-| A workout is logged (`log_workout`, `log_set`) | `reflect_after = now + 20 min`, pushed back by every later log of that workout. `setNextAlarm()` sets the alarm to the earliest unreflected `reflect_after` (at least 1 s ahead), only when `ANTHROPIC_API_KEY` is set |
+| A workout is logged (`coach.logWorkout`, `coach.logSet`) | `reflect_after = now + 20 min`, pushed back by every later log of that workout. `setNextAlarm()` sets the alarm to the earliest unreflected `reflect_after` (at least 1 s ahead), only when `ANTHROPIC_API_KEY` is set |
 | `alarm()` | Reflects up to 3 due workouts, oldest `reflect_after` first, then `consolidateIfDue`, then `setNextAlarm()`. It never throws. No key: log `coach_reflection_skipped` and return |
 | Daily cap | At most 12 reflections in any 24 hours per person; more wait for the window to free up |
 
@@ -834,10 +845,10 @@ Decisions made here beyond `docs/plan.md`:
 - **`modality` is a single value**, with `tennis` and `rehab` among the modalities.
 - **Rehab and mobility exercises don't conflict through body areas**, only through explicit avoid lists, so rehab for the injured area isn't flagged. Side is never compared.
 - **Injuries hold a list of areas**, not one, and a title.
-- **plan_week covers this week or next only**; `update_workout` moves a workout within its week; a done workout is changed only through `log_workout`; done and skipped workouts both survive a replan.
+- **planWeek covers this week or next only**; `updateWorkout` moves a workout within its week; a done workout is changed only through `logWorkout`; done and skipped workouts both survive a replan.
 - **Programs**: one active at a time; a new `program_title` ends the old one. Weeks can have no program when they hold only unplanned workouts.
 - **Logging a set marks the workout done**, so set-by-set logging alone still triggers a reflection. Reflection waits 20 quiet minutes after the last log and runs per workout, capped at 12 a day.
-- **`as_planned`** on `log_workout` writes the prescription as the log, for "did it all as planned".
+- **`as_planned`** on `logWorkout` writes the prescription as the log, for "did it all as planned".
 - **Injury signals from reflection stay text** in session notes and the brief, and are never turned into injuries by code.
 - **Extra REST routes**: `POST /exercises`, `POST /injuries`, `PATCH /injuries/:id`, `POST /workouts` and `POST /workouts/:id/sets`, so a phone client can log without the chat. No REST route plans a week.
 - **No seed data**: a new person starts with an empty `USER.md`, and `open_coach` asks the onboarding questions.

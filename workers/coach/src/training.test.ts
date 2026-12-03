@@ -14,8 +14,6 @@ import {
   plannedExercises,
   recentLogged,
   renderHistory,
-  renderLogSet,
-  renderPlanResult,
   renderWeek,
   renderWeekGlance,
   renderWorkout,
@@ -155,7 +153,7 @@ describe("planWeek", () => {
       expectError(planWeek(sql, { ...WEEK, week_start: "2026-11-23" }, [], NOW), "week_out_of_range");
       expect(expectError(planWeek(sql, { ...WEEK, workouts: [{ date: "2026-12-07", kind: "gym", title: "Fake" }] }, [], NOW), "date_outside_week").message).toContain("2026-12-07");
       const unknown = expectError(planWeek(sql, { ...WEEK, workouts: [{ date: "2026-12-01", kind: "gym", title: "Fake", items: [{ exercise_slug: "fake-nonsense" }, { exercise_slug: "back-squat" }, { exercise_slug: "fake-nonsense" }] }] }, [], NOW), "unknown_exercises");
-      expect(unknown).toMatchObject({ slugs: ["fake-nonsense"], message: "Unknown exercises: fake-nonsense. Use search_exercises, or add_exercise for their own." });
+      expect(unknown).toMatchObject({ slugs: ["fake-nonsense"], message: "Unknown exercises: fake-nonsense. Use search_exercises, or coach.addExercise for their own." });
       expect(count(sql, "programs") + count(sql, "weeks") + count(sql, "workouts")).toBe(0);
     });
   });
@@ -248,7 +246,7 @@ describe("updateWorkout", () => {
       expect(sql.exec("SELECT reflect_after FROM workouts WHERE id = ?", legs.id).one().reflect_after).toBeNull();
       const upper = titled(week, "Fake upper body");
       ok(logWorkout(sql, { workout_id: upper.id, date: "2026-12-03" }, NOW));
-      expect(expectError(updateWorkout(sql, { workout_id: upper.id, title: "Fake" }, [], NOW), "workout_done").message).toBe("It's already logged. Use log_workout to correct it.");
+      expect(expectError(updateWorkout(sql, { workout_id: upper.id, title: "Fake" }, [], NOW), "workout_done").message).toBe("It's already logged. Use coach.logWorkout to correct it.");
     });
   });
 
@@ -524,12 +522,7 @@ describe("rendering", () => {
     expect(renderWeekGlance(null, "2026-11-30")).toBe("No plan for this week yet.");
   });
 
-  it("renders a plan result, a logged set and history", () => {
-    const week: WeekView = { week_start: "2026-11-30", week_end: "2026-12-06", program: null, focus: "", workouts: [fakeWorkout(), fakeWorkout({ status: "done" })] };
-    expect(renderPlanResult({ week, warnings: [], replaced: 4, kept: 1 }).split("\n")[0]).toBe("Planned the week of Mon 30 Nov: 1 workout. Replaced 4 planned, kept 1 done.");
-    const set = fakeSet({ set_number: 2, reps: 8, load_kg: 80, rpe: 8 });
-    expect(renderLogSet({ set, workout: fakeWorkout(), planned_sets: 4 })).toBe("Logged set 2 of Fake press in wk_fakefake01: 8 × 80 kg, RPE 8. 2 of 4 planned sets left.");
-    expect(renderLogSet({ set, workout: fakeWorkout(), planned_sets: null })).toBe("Logged set 2 of Fake press in wk_fakefake01: 8 × 80 kg, RPE 8.");
+  it("renders history", () => {
     const history = renderHistory({
       kind: "exercise",
       exercise: { slug: "fake-press", name: "Fake press" },
