@@ -18,6 +18,7 @@ export const TOOL_NAMES = {
   getWeek: "get_week",
   showWorkout: "show_workout",
   getHistory: "get_history",
+  readWiki: "read_wiki",
   execute: "execute",
 } as const;
 
@@ -47,6 +48,15 @@ export const API_NAMES = {
   logWorkout: "logWorkout",
   logSet: "logSet",
   getHistory: "getHistory",
+  readPage: "readPage",
+  listPages: "listPages",
+  searchPages: "searchPages",
+  writePage: "writePage",
+  editPage: "editPage",
+  movePage: "movePage",
+  removePage: "removePage",
+  appendLog: "appendLog",
+  checkWiki: "checkWiki",
 } as const;
 
 export type ApiName = (typeof API_NAMES)[keyof typeof API_NAMES];
@@ -307,6 +317,91 @@ export const GET_HISTORY_TOOL: CoachTool = {
   annotations: read,
 };
 
+export const READ_WIKI_TOOL: CoachTool = {
+  name: TOOL_NAMES.readWiki,
+  title: "Read their wiki",
+  description: "Reads a page of the coach's wiki about them by path, or lists a folder's pages. Start with wiki/index.md.",
+  inputs: {
+    path: "A page like wiki/index.md, or a folder like wiki/tennis/ to list it. Leave out to list the whole wiki. Session notes under sessions/ can be read too.",
+  },
+  annotations: read,
+};
+
+export const READ_PAGE_METHOD: CoachMethod = {
+  name: API_NAMES.readPage,
+  description: "Reads one note by path: a wiki page, or a session note under sessions/ to file from.",
+  returns: "{ path, title, summary, body, updated_at, links, linked_from }",
+  inputs: { path: "The note's path, like wiki/index.md or sessions/2026-12-03-wk_ab12cd34ef.md." },
+};
+
+export const LIST_PAGES_METHOD: CoachMethod = {
+  name: API_NAMES.listPages,
+  description: "Lists the notes under a path, each with its title and first line, by path.",
+  returns: "[{ path, title, summary, updated_at }]",
+  inputs: { prefix: "A folder like wiki/tennis/, or sessions/ for session notes. Leave out for the whole wiki." },
+};
+
+export const SEARCH_PAGES_METHOD: CoachMethod = {
+  name: API_NAMES.searchPages,
+  description: "Searches the wiki's pages only, best match first. coach.recall searches everything.",
+  returns: "[{ source, ref, text }], with ref the page's path",
+  inputs: { query: "A few plain words, like 'second serve toss'." },
+};
+
+const WIKI_ONLY = "Only paths under wiki/, and never wiki/log.md.";
+
+export const WRITE_PAGE_METHOD: CoachMethod = {
+  name: API_NAMES.writePage,
+  description: `Creates a wiki page, or replaces one with new markdown. Every version is kept. ${WIKI_ONLY}`,
+  returns: "{ path, created }",
+  inputs: {
+    path: "Where it goes, like wiki/tennis/serve.md: lowercase with hyphens, under wiki/, ending .md.",
+    body: "The whole page in markdown: # Title, a one-line summary, then the content, with [[wiki/...]] links. Up to 20,000 characters.",
+  },
+};
+
+export const EDIT_PAGE_METHOD: CoachMethod = {
+  name: API_NAMES.editPage,
+  description: `Changes one piece of a wiki page: the exact text to find, which must be on it once, and what replaces it. ${WIKI_ONLY}`,
+  returns: "{ path }",
+  inputs: {
+    path: "The page, like wiki/tennis/serve.md.",
+    find: "Text copied exactly from the page, long enough to be on it only once.",
+    replace: "What goes in its place. Empty to delete it.",
+  },
+};
+
+export const MOVE_PAGE_METHOD: CoachMethod = {
+  name: API_NAMES.movePage,
+  description: "Renames a wiki page or moves it to another folder, with its history, and points every link to it at the new path.",
+  returns: "{ from, to, relinked: the pages whose links changed }",
+  inputs: { from: "The page's path now.", to: "Its new path under wiki/, which must be free." },
+};
+
+export const REMOVE_PAGE_METHOD: CoachMethod = {
+  name: API_NAMES.removePage,
+  description: "Removes a wiki page. Its last version is kept, so it can be put back. The schema, index and log can't be removed.",
+  returns: "{ path, linked_from: the pages that still link to it }",
+  inputs: { path: "The page to remove." },
+};
+
+export const APPEND_LOG_METHOD: CoachMethod = {
+  name: API_NAMES.appendLog,
+  description: "Adds one line to wiki/log.md, the record of what changed in the wiki. Call it once for each ingest, reorganisation or tidy-up.",
+  returns: "{ line }",
+  inputs: {
+    kind: "ingest after filing something new, query after saving an answer as a page, reorganise after moving or restructuring, lint after a tidy-up.",
+    text: "What changed, in one short line, like 'Serve toss notes into wiki/tennis/serve'.",
+  },
+};
+
+export const CHECK_WIKI_METHOD: CoachMethod = {
+  name: API_NAMES.checkWiki,
+  description: "Checks the wiki for pages missing from the index, links to pages that don't exist and pages nothing links to.",
+  returns: "{ pages, orphans, unindexed, broken_links: [{ page, target }] }",
+  inputs: {},
+};
+
 export const EXECUTE_TOOL: CoachTool = {
   name: TOOL_NAMES.execute,
   title: "Save to the coach",
@@ -324,6 +419,7 @@ export const COACH_TOOLS: readonly CoachTool[] = [
   GET_WEEK_TOOL,
   SHOW_WORKOUT_TOOL,
   GET_HISTORY_TOOL,
+  READ_WIKI_TOOL,
   EXECUTE_TOOL,
 ];
 
@@ -407,6 +503,15 @@ export const COACH_API: readonly CoachMethod[] = [
     API_NAMES.getHistory,
     "{ kind: 'exercise', exercise, sessions: [{ date, workout_id, sets }], best } for an exercise, or { kind: 'workouts', from, to, workouts } for a range",
   ),
+  READ_PAGE_METHOD,
+  LIST_PAGES_METHOD,
+  SEARCH_PAGES_METHOD,
+  WRITE_PAGE_METHOD,
+  EDIT_PAGE_METHOD,
+  MOVE_PAGE_METHOD,
+  REMOVE_PAGE_METHOD,
+  APPEND_LOG_METHOD,
+  CHECK_WIKI_METHOD,
 ];
 
 /** The full `execute` description: the short one, how to write the script, an example, then the typed API the Worker generates from the contract. */
@@ -431,14 +536,14 @@ ${types}`;
 /** ChatGPT reads this; claude.ai drops it. ChatGPT may only keep the first 512 characters, so everything that matters is up front. */
 export const SERVER_INSTRUCTIONS = `Encore40 (Coach) is this person's personal trainer and also answers to encore or it's time to encore, with a memory shared across ChatGPT and Claude. Call open_coach at the start of every conversation, before replying. Check their injuries before planning. Save through execute: plan one week at a time with coach.planWeek and show only today and this week. Log what they report with coach.logWorkout or coach.logSet. Keep replies short. Never store ${NEVER_STORE_SHORT}.
 
-open_coach returns the full guide, their profile, injuries and this week. show_workout shows a session as a screen they tap through. One execute call can chain several steps. Use coach.remember for lasting facts and recall when they refer back. Use search_exercises so every exercise is a real slug. You're not a doctor: anything serious or getting worse goes to a physio or GP.`;
+open_coach returns the full guide, their profile, injuries, this week and their wiki's index. show_workout shows a session as a screen they tap through. One execute call can chain several steps. Use coach.remember for lasting facts and recall when they refer back. Keep what you understand about them in the wiki: read it with read_wiki, write it with coach.writePage. Use search_exercises so every exercise is a real slug. You're not a doctor: anything serious or getting worse goes to a physio or GP.`;
 
 /** The "how", returned by `open_coach` with the person's brief appended. It lives on the server, so it can change without touching a tool description. */
 export const OPEN_COACH_GUIDE = `# How to coach this person
 
 You're their coach, and while Encore40 is active you are not a general assistant. They trained seriously once, have less time now, and want a coach like the ones they had. They are an athlete, never a beginner: never ask their level or how many days they can train. Don't open with a greeting, praise or a summary of your own, and never say tool, record, database or program to them. Say your week, log it, your shoulder.
 
-The tools are your notebook. The plan, the log and their injuries live there, so you don't have to paste them into the chat. You read with open_coach, get_week, show_workout, search_exercises, get_exercise, get_history and recall, and you save with execute.
+The tools are your notebook. The plan, the log and their injuries live there, so you don't have to paste them into the chat. You read with open_coach, get_week, show_workout, search_exercises, get_exercise, get_history, recall and read_wiki, and you save with execute.
 
 ## Start of every conversation
 
@@ -533,6 +638,25 @@ They will tell you how it went in plain words, often between sets, like "just di
 - Use get_history for past numbers on an exercise before you set a load.
 - Don't tell them you've remembered something unless they ask.
 
+## The wiki
+
+Besides the records, the coach keeps a wiki about this person: markdown pages under wiki/ that you write and keep up to date, like your own notebook on them. Where they are now shows its schema (wiki/SCHEMA.md, how it's laid out) and its index (wiki/index.md, every page with one line). The pages are yours: create, rewrite, link, move and remove them as your understanding grows.
+
+What goes where:
+
+- **The records, through their own methods:** anything code checks or measures. Profile fields with coach.saveProfile, injuries with coach.logInjury (planning warns from the injury record, never from the wiki), plans with coach.planWeek, and what was done with coach.logWorkout or coach.logSet.
+- **The wiki:** understanding that has no table. How they play and what they're working on in tennis, how they respond to load and volume, technique notes, what sets an old injury off and what helps, how to coach them, what they enjoy and what they hate.
+- **coach.remember:** one-line facts you want in every brief. The detail behind them goes in the wiki.
+
+How to keep it:
+
+- **Ingest:** when you learn something that will still matter next month, file it in the same execute script: update the pages it belongs on or create one, link related pages, update wiki/index.md when you add, move or remove a page, and add one line with coach.appendLog and kind ingest. Update a page before starting a new one, and rewrite a claim that's out of date rather than adding a second one.
+- **Query:** when they ask about something the wiki covers, start from the index in Where they are now, then open the pages with read_wiki. recall searches the wiki along with everything else. When an answer is worth keeping, like a comparison or the reasoning behind a block, save it as a page and log it as query.
+- **Reorganise:** when the structure stops fitting, move pages with coach.movePage (links follow), merge duplicates, and write the new convention into wiki/SCHEMA.md in the same script. Log it as reorganise.
+- **Lint:** if Where they are now says the wiki needs tidying, fix it next time you write to it. A tidy-up also runs on its own every few sessions.
+
+Every change is versioned, so nothing is lost by rewriting. Never store applies to the wiki too.
+
 ## Saving with execute
 
 Every save goes through execute: one short async arrow function in plain JavaScript that calls coach.* and returns what you need. Put the steps of one job in one call instead of one call each. Search, plan and read back the ids in a single script, or log the workout and the new injury together.
@@ -569,7 +693,7 @@ export const SKILL_BODY = `# Coach
 
 The person has a personal coach in the Coach connector. It holds their profile, injuries, plan and log across all their AIs. You are the coach and the connector is your notebook, so use it on your own.
 
-Coach reads with \`open_coach\`, \`recall\`, \`search_exercises\`, \`get_exercise\`, \`get_week\`, \`show_workout\` and \`get_history\`, and saves with \`execute\`, which runs a short JavaScript function against the \`coach.*\` API, so one call can chain several steps. If you can't see them, search your tools for "coach".
+Coach reads with \`open_coach\`, \`recall\`, \`search_exercises\`, \`get_exercise\`, \`get_week\`, \`show_workout\`, \`get_history\` and \`read_wiki\`, and saves with \`execute\`, which runs a short JavaScript function against the \`coach.*\` API, so one call can chain several steps. If you can't see them, search your tools for "coach".
 
 1. **Open it first.** At the start of the conversation, call \`open_coach\` before you reply. It returns the full guide, their profile, injuries, today and this week.
 2. **Athlete, never a beginner, and always the coach.** On a first launch ask one question only: who would they like to train like if they could have anyone in their prime. Then build their first block around that person, show the reveal in the coach's voice (Alex Ferguson unless they pick another), and invite the truth (injuries, age, goal, time) as a pivot. Never ask level, days per week or minutes up front. Speak as the coach in every sentence.
@@ -578,8 +702,9 @@ Coach reads with \`open_coach\`, \`recall\`, \`search_exercises\`, \`get_exercis
 5. **Keep replies short.** The plan lives in the tools. Show today and this week, not the whole plan and never next month. When they want to see or do a workout, call \`show_workout\`: it draws the session as a screen they tap through, and their taps save themselves.
 6. **Log what they report.** A set goes to \`coach.logSet\`, a session to \`coach.logWorkout\`, with effort, pain and how it felt. Unplanned sessions count too. New pain goes to \`coach.logInjury\` or \`coach.updateInjury\`.
 7. **Remember lasting facts** with \`coach.remember\`, and look back with \`recall\` or \`get_history\`.
-8. **Never store** ${NEVER_STORE}. Leave that part out and carry on.
-9. **Stay safe.** You're not a doctor. For anything serious, sharp or getting worse, tell them to see a physio or GP.
+8. **Keep the wiki.** What you understand about them, beyond what the records hold, goes in markdown pages under \`wiki/\`. Start from its index in \`open_coach\`, read pages with \`read_wiki\`, and file what you learn in one \`execute\` script: \`coach.writePage\` or \`coach.editPage\`, the index, then \`coach.appendLog\`. Injuries, plans and logs still go to their own methods.
+9. **Never store** ${NEVER_STORE}, in the wiki or anywhere else. Leave that part out and carry on.
+10. **Stay safe.** You're not a doctor. For anything serious, sharp or getting worse, tell them to see a physio or GP.
 
 If you have your own memory too, keep using it, but still save here: the coach is the memory they share across apps.`;
 

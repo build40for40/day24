@@ -52,7 +52,7 @@ describe("the MCP server", () => {
       for (const [key, description] of Object.entries(expected.inputs)) expect(properties[key].description).toBe(description);
     }
     const readOnly = tools.filter((tool: { annotations: { readOnlyHint: boolean } }) => tool.annotations.readOnlyHint).map((tool: { name: string }) => tool.name);
-    expect(readOnly.sort()).toEqual(["get_exercise", "get_history", "get_week", "open_coach", "recall", "search_exercises", "show_workout"]);
+    expect(readOnly.sort()).toEqual(["get_exercise", "get_history", "get_week", "open_coach", "read_wiki", "recall", "search_exercises", "show_workout"]);
     expect(tools.find((tool: { name: string }) => tool.name === "execute").description).toBe(executeToolDescription(API_TYPES));
   });
 
@@ -138,6 +138,30 @@ describe("the MCP server", () => {
     });
     expect(result).toEqual({ isError: false, text: '{"set":1,"planned_sets":3,"saved":[true,false]}\n\nLogs:\nfake line' });
     expect((await callTool(token, "recall", { query: "fake league tennis" })).text).toContain("## USER.md");
+  });
+
+  it("keeps a wiki the coach writes and reorganises through execute, and reads back without approval", async () => {
+    const token = await signInToMcp(fakeUser(), workos);
+    const filed = await execute(token, `async () => {
+      await coach.writePage({ path: "wiki/fake-serve.md", body: "# Fake serve\\n\\nFake toss drifts left under pressure.\\n" });
+      await coach.editPage({ path: "wiki/index.md", find: "## Wiki\\n", replace: "## Wiki\\n\\n- [[wiki/fake-serve]]: the fake serve.\\n" });
+      const moved = await coach.movePage({ from: "wiki/fake-serve.md", to: "wiki/tennis/fake-serve.md" });
+      await coach.appendLog({ kind: "ingest", text: "Fake serve notes" });
+      return { relinked: moved.relinked, check: await coach.checkWiki({}), found: (await coach.searchPages({ query: "toss" })).map((hit) => hit.ref) };
+    }`);
+    expect(filed).toEqual({ relinked: ["wiki/index.md"], check: { pages: 4, orphans: ["wiki/tennis/fake-serve.md"], unindexed: [], broken_links: [] }, found: ["wiki/tennis/fake-serve.md"] });
+
+    const refused = await callTool(token, "execute", { code: `async () => coach.writePage({ path: "USER.md", body: "Forged" })` });
+    expect(refused).toMatchObject({ isError: true, text: expect.stringMatching(/^Error: coach\.writePage: .*under wiki\//s) });
+
+    const page = await callTool(token, "read_wiki", { path: "wiki/tennis/fake-serve.md" });
+    expect(page.text).toContain("Linked from: wiki/index.md\n\n# Fake serve");
+    expect(page.data.page).toMatchObject({ path: "wiki/tennis/fake-serve.md", title: "Fake serve" });
+    expect((await callTool(token, "read_wiki", { path: "wiki/tennis" })).text).toBe("- wiki/tennis/fake-serve.md: Fake serve. Fake toss drifts left under pressure.");
+    expect((await callTool(token, "read_wiki")).data.pages.map((p: { path: string }) => p.path)).toEqual(["wiki/SCHEMA.md", "wiki/index.md", "wiki/log.md", "wiki/tennis/fake-serve.md"]);
+    expect(await callTool(token, "read_wiki", { path: "wiki/nowhere.md" })).toMatchObject({ isError: true, text: expect.stringContaining("No page at wiki/nowhere.md") });
+    expect((await callTool(token, "recall", { query: "toss" })).text).toContain("## wiki/tennis/fake-serve.md");
+    expect((await callTool(token, "open_coach")).text).toContain("- [[wiki/tennis/fake-serve]]: the fake serve.");
   });
 
   it("says which field is wrong before anything is saved", async () => {

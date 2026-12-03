@@ -71,6 +71,19 @@ describe("recall", () => {
     expect(result).toEqual({ missing: [], short: [] });
   });
 
+  it("keeps to the notes under a prefix when given a scope, with either strategy", async () => {
+    const result = await withSql(async (sql) => {
+      remember(sql, "Fake serve toss drifts", NOW);
+      writeFile(sql, "wiki/tennis/fake-serve.md", "wiki", {}, "# Fake serve\n\nFake toss drifts left.\n", T, "wiki");
+      const fts = await recall(sql, "toss", undefined, { prefix: "wiki/" });
+      setRecallStrategy(sql, "words");
+      return { fts, words: await recall(sql, "toss", undefined, { prefix: "wiki/" }), everything: await recall(sql, "toss") };
+    });
+    expect(result.fts.map((h) => h.ref)).toEqual(["wiki/tennis/fake-serve.md"]);
+    expect(result.words.map((h) => h.ref)).toEqual(["wiki/tennis/fake-serve.md"]);
+    expect(result.everything.map((h) => h.ref).sort()).toEqual(["USER.md", "wiki/tennis/fake-serve.md"]);
+  });
+
   it("never finds another person's memory", async () => {
     await runInDurableObject(coachFor(fakeUser()), (coach: UserCoach) => {
       coach.init();

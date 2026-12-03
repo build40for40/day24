@@ -8,6 +8,7 @@ import {
   getNote,
   listNotes,
   MAX_VERSIONS_PER_NOTE,
+  moveFile,
   noteTitle,
   readFile,
   rebuildLinks,
@@ -144,6 +145,20 @@ describe("writeFile and versions", () => {
   });
 });
 
+describe("moveFile", () => {
+  it("moves a note with its history and search document, and won't move onto a note that exists", async () => {
+    const result = await withSql((sql) => {
+      writeFile(sql, "wiki/fake-a.md", "wiki", {}, "# Fake A\n", T1, "wiki");
+      writeFile(sql, "wiki/fake-a.md", "wiki", {}, "# Fake A again\n", T2, "wiki");
+      writeFile(sql, "wiki/fake-c.md", "wiki", {}, "# Fake C\n", T1, "wiki");
+      const moved = moveFile(sql, "wiki/fake-a.md", "wiki/fake-b.md", T3, "wiki");
+      const keys = sql.exec<{ key: string }>("SELECT key FROM recall_index WHERE key LIKE 'wiki/fake-%' ORDER BY key").toArray().map((row) => row.key);
+      return { moved, onto: moveFile(sql, "wiki/fake-b.md", "wiki/fake-c.md", T3, "wiki"), missing: moveFile(sql, "wiki/fake-a.md", "wiki/fake-d.md", T3, "wiki"), file: readFile(sql, "wiki/fake-b.md"), versions: versionsOf(sql, "wiki/fake-b.md").map((v) => v.at), keys };
+    });
+    expect(result).toMatchObject({ moved: true, onto: false, missing: false, file: { kind: "wiki", body: "# Fake A again\n", updated_at: T3 }, versions: [T3, T2, T1], keys: ["wiki/fake-b.md", "wiki/fake-c.md"] });
+  });
+});
+
 describe("listNotes, getNote and rebuildLinks", () => {
   it("lists notes newest first, by kind, and shows what links to each", async () => {
     const result = await withSql((sql) => {
@@ -152,10 +167,10 @@ describe("listNotes, getNote and rebuildLinks", () => {
       writeFile(sql, "MEMORY.md", "memory", {}, "# Memory\n\n## Lessons\n\n- Fake lesson ([[sessions/2026-12-02-wk_fake000001]])\n", T3, "session:wk_fake000001");
       rebuildLinks(sql);
       return {
-        all: listNotes(sql),
+        all: listNotes(sql, ["user", "memory", "session"]),
         sessions: listNotes(sql, ["session"]),
         note: getNote(sql, "sessions/2026-12-02-wk_fake000001.md"),
-        links: sql.exec("SELECT src, dst, kind FROM links ORDER BY src").toArray(),
+        links: sql.exec("SELECT src, dst, kind FROM links WHERE src NOT LIKE 'wiki/%' ORDER BY src").toArray(),
       };
     });
     expect(result.all.map((n) => n.path)).toEqual(["MEMORY.md", "sessions/2026-12-02-wk_fake000001.md", "USER.md"]);

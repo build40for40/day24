@@ -235,6 +235,11 @@ describe("the REST journey", () => {
     expect(await (await api("/me", { sub })).json()).toMatchObject({ about: "Fake first words." });
   });
 
+  it("lists wiki pages as notes", async () => {
+    const { notes } = (await (await api("/notes?kind=wiki", { sub: fakeUser() })).json()) as { notes: { path: string }[] };
+    expect(notes.map((note) => note.path).sort()).toEqual(["wiki/SCHEMA.md", "wiki/index.md", "wiki/log.md"]);
+  });
+
   it("answers bad requests with the spec's error codes", async () => {
     const sub = fakeUser();
     const cases: [Response, number, string][] = [

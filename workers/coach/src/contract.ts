@@ -39,7 +39,10 @@ export const SEVERITIES = ["mild", "moderate", "severe"] as const;
 export const SIDES = ["left", "right", "both", "none"] as const;
 export const LEVELS = ["returning", "intermediate", "advanced"] as const;
 export const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
-export const NOTE_KINDS = ["user", "memory", "session"] as const;
+export const NOTE_KINDS = ["user", "memory", "session", "wiki"] as const;
+export const WIKI_LOG_KINDS = ["ingest", "query", "reorganise", "lint"] as const;
+export const MAX_PAGE_CHARS = 20_000;
+export const MAX_PATH_CHARS = 120;
 export const REFLECT_QUIET_MINUTES = 20;
 
 export type Modality = (typeof MODALITIES)[number];
@@ -61,6 +64,7 @@ export type Side = (typeof SIDES)[number];
 export type Level = (typeof LEVELS)[number];
 export type Weekday = (typeof WEEKDAYS)[number];
 export type NoteKind = (typeof NOTE_KINDS)[number];
+export type WikiLogKind = (typeof WIKI_LOG_KINDS)[number];
 
 export interface Exercise {
   /** Kebab-case, unique across the catalogue and custom exercises. Custom ones start "my-". */
@@ -238,6 +242,25 @@ export const finishWorkoutInput = logWorkoutInput.pick({ rpe: true, minutes: tru
 export const skipWorkoutInput = z.object({ workout_id: id, reason: text(1000).optional() });
 export const restoreWorkoutInput = z.object({ workout_id: id });
 export const moveWorkoutInput = z.object({ workout_id: id, date: isoDate });
+/** Lowercase-friendly folders and names under wiki/, at most four folders deep, ending .md. No dots inside a name, so no `..`. */
+export const WIKI_PATH = /^wiki\/(?:[A-Za-z0-9][A-Za-z0-9_-]*\/){0,4}[A-Za-z0-9][A-Za-z0-9_-]*\.md$/;
+export const wikiPath = z
+  .string()
+  .trim()
+  .max(MAX_PATH_CHARS)
+  .regex(WIKI_PATH, "Use a path under wiki/ made of letters, digits, - and _, ending .md, like wiki/tennis/serve.md.");
+const notePath = z.string().trim().min(1).max(200);
+const pageBody = z.string().max(MAX_PAGE_CHARS).refine((body) => body.trim() !== "", "A page needs some text.");
+export const readPageInput = z.object({ path: notePath });
+export const listPagesInput = z.object({ prefix: z.string().trim().max(200).optional() });
+export const searchPagesInput = recallInput;
+export const writePageInput = z.object({ path: wikiPath, body: pageBody });
+export const editPageInput = z.object({ path: wikiPath, find: z.string().min(1).max(MAX_PAGE_CHARS), replace: z.string().max(MAX_PAGE_CHARS) });
+export const movePageInput = z.object({ from: wikiPath, to: wikiPath });
+export const removePageInput = z.object({ path: wikiPath });
+export const appendLogInput = z.object({ kind: z.enum(WIKI_LOG_KINDS), text: text(200).min(3) });
+export const checkWikiInput = z.object({});
+export const readWikiInput = z.object({ path: z.string().trim().max(200).optional() });
 export const historyQuery = z.object({
   exercise_slug: slug.optional(),
   from: isoDate.optional(),
@@ -259,6 +282,7 @@ export type UpdateWorkoutInput = z.infer<typeof updateWorkoutInput>;
 export type LogWorkoutInput = z.infer<typeof logWorkoutInput>;
 export type LogSetInput = z.infer<typeof logSetInput>;
 export type HistoryQuery = z.infer<typeof historyQuery>;
+export type EditPageInput = z.infer<typeof editPageInput>;
 
 export interface Profile {
   name: string;
@@ -452,6 +476,28 @@ export interface NoteView extends NoteSummary {
   body: string;
   linked_from: string[];
 }
+export interface PageSummary {
+  path: string;
+  title: string;
+  /** The first line of text after the title. */
+  summary: string;
+  updated_at: string;
+}
+export interface WikiPage extends PageSummary {
+  body: string;
+  /** The notes this page links to. */
+  links: string[];
+  linked_from: string[];
+}
+export interface WikiCheck {
+  pages: number;
+  /** Pages nothing links to but the index and the log. */
+  orphans: string[];
+  /** Pages the index doesn't link to. */
+  unindexed: string[];
+  /** Links to notes that don't exist, outside the log. */
+  broken_links: { page: string; target: string }[];
+}
 export interface NoteVersion {
   id: number;
   path: string;
@@ -476,7 +522,11 @@ export type CoachErrorCode =
   | "note_not_found"
   | "version_not_found"
   | "exercise_exists"
-  | "workout_done";
+  | "workout_done"
+  | "page_not_found"
+  | "page_exists"
+  | "page_protected"
+  | "wiki_full";
 
 export const COACH_ERROR_STATUS: Record<CoachErrorCode, number> = {
   invalid_input: 400,
@@ -495,6 +545,10 @@ export const COACH_ERROR_STATUS: Record<CoachErrorCode, number> = {
   version_not_found: 404,
   exercise_exists: 409,
   workout_done: 409,
+  page_not_found: 404,
+  page_exists: 409,
+  page_protected: 400,
+  wiki_full: 400,
 };
 
 export interface CoachError {
