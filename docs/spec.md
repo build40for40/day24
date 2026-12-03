@@ -334,7 +334,7 @@ export interface InjuryWarning {
 
 ## 7. MCP tools
 
-Six read-only tools return compact readable text with ids, never a JSON dump. Every write goes through one more tool, `execute`, which runs a short script the model writes against the `coach.*` API. A `CoachError` from a read tool comes back as `{ content: [text(error.message)], isError: true }`. Input schemas are the zod schemas in `contract.ts` (section 9); each top-level field gets `.describe(tool.inputs[field])` from `@day24/instructions`. Annotations:
+Six read-only tools return compact readable text with ids for the chat. All but `open_coach` also return the same data as JSON in `structuredContent`, for a page that calls them, like a Claude artifact through the `mcp` capability: `recall` `{ hits }`, `search_exercises` `{ exercises }`, `get_exercise` `{ exercise, warnings }`, `get_week` `{ week_start, today, week }` and `get_history` the `History`. Every write goes through one more tool, `execute`, which runs a short script the model writes against the `coach.*` API. A `CoachError` from a read tool comes back as `{ content: [text(error.message)], isError: true }`. Input schemas are the zod schemas in `contract.ts` (section 9); each top-level field gets `.describe(tool.inputs[field])` from `@day24/instructions`. Annotations:
 
 | Name | readOnlyHint | destructiveHint | idempotentHint | openWorldHint |
 | --- | --- | --- | --- | --- |

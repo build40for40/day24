@@ -39,7 +39,15 @@ function signedInCoach(): Coach {
 
 const textContent = (text: string) => ({ content: [{ type: "text" as const, text }] });
 
-function register<S extends z.ZodObject>(server: McpServer, tool: CoachTool, schema: S, run: (coach: Coach, input: z.infer<S>) => Promise<string | CoachError>): void {
+/** What a read tool sends back: text for the chat, and the same data as JSON for a page that calls the tool, like an artifact. */
+interface Reply {
+  text: string;
+  data?: Record<string, unknown>;
+}
+
+const reply = (text: string, data?: object): Reply => ({ text, data: data as Record<string, unknown> | undefined });
+
+function register<S extends z.ZodObject>(server: McpServer, tool: CoachTool, schema: S, run: (coach: Coach, input: z.infer<S>) => Promise<Reply | CoachError>): void {
   server.registerTool(
     tool.name,
     { title: tool.title, description: tool.description, annotations: tool.annotations, inputSchema: describedInputs(schema, tool) as z.ZodObject },
@@ -52,7 +60,7 @@ function register<S extends z.ZodObject>(server: McpServer, tool: CoachTool, sch
           return { ...textContent(result.message), isError: true };
         }
         logTool(tool.name, started);
-        return textContent(result);
+        return { ...textContent(result.text), ...(result.data ? { structuredContent: result.data } : {}) };
       } catch (e) {
         logTool(tool.name, started, "exception");
         throw e;
@@ -100,28 +108,32 @@ function registerExecute(server: McpServer): void {
 export function createCoachServer(): McpServer {
   const server = new McpServer({ name: SERVER_NAME, version: "0.1.0" }, { instructions: SERVER_INSTRUCTIONS, capabilities: { tools: {} } });
 
-  register(server, OPEN_COACH_TOOL, z.object({}), async (coach) => openCoachText(await coach.getBrief()));
+  register(server, OPEN_COACH_TOOL, z.object({}), async (coach) => reply(openCoachText(await coach.getBrief())));
 
-  register(server, RECALL_TOOL, recallInput, async (coach, { query }) => renderRecall(await coach.recall(query)));
+  register(server, RECALL_TOOL, recallInput, async (coach, { query }) => {
+    const hits = await coach.recall(query);
+    return reply(renderRecall(hits), { hits });
+  });
 
   register(server, SEARCH_EXERCISES_TOOL, exerciseQuery, async (coach, query) => {
     if (!hasFilter(query)) return coachError("invalid_input", "Send a query or at least one filter.");
-    return renderExerciseHits(await coach.searchExercises(query));
+    const exercises = await coach.searchExercises(query);
+    return reply(renderExerciseHits(exercises), { exercises });
   });
 
   register(server, GET_EXERCISE_TOOL, getExerciseInput, async (coach, { slug }) => {
     const found = await coach.getExercise(slug);
-    return isCoachError(found) ? found : renderExercise(found.exercise, found.warnings);
+    return isCoachError(found) ? found : reply(renderExercise(found.exercise, found.warnings), found);
   });
 
   register(server, GET_WEEK_TOOL, getWeekInput, async (coach, { week_start }) => {
-    const { week, week_start: monday } = await coach.getWeek(week_start);
-    return renderWeek(week, monday);
+    const found = await coach.getWeek(week_start);
+    return reply(renderWeek(found.week, found.week_start), found);
   });
 
   register(server, GET_HISTORY_TOOL, historyQuery, async (coach, query) => {
     const history = await coach.getHistory(query);
-    return isCoachError(history) ? history : renderHistory(history);
+    return isCoachError(history) ? history : reply(renderHistory(history), history);
   });
 
   registerExecute(server);
