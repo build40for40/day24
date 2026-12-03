@@ -5,7 +5,7 @@ The contract every task builds against. `docs/plan.md` has the shape and the rea
 ## 1. Architecture, hosts and routes
 
 ```
-ChatGPT / Claude ─ OAuth token (OAUTH_KV) ─▶ https://day24.build40for40.com/mcp ─▶ mcp/server.ts ─┐
+ChatGPT / Claude ─ OAuth token (OAUTH_KV) ─▶ https://encorexl.build40for40.com/mcp ─▶ mcp/server.ts ─┐
 web or phone ─ WorkOS access token ─▶ build40for40.com/day24/api/* ─▶ index.ts route() ───────────┤ USER_COACH.idFromName(sub)
                                                                                                   ▼
                                    UserCoach (coach.ts): thin RPC methods, one SQLite per person
@@ -22,19 +22,19 @@ web or phone ─ WorkOS access token ─▶ build40for40.com/day24/api/* ─▶ 
 | Durable Object | class `UserCoach`, binding `USER_COACH`, migration tag `v1` with `new_sqlite_classes: ["UserCoach"]`, named by WorkOS user id (`sub`) |
 | KV | binding `OAUTH_KV`, id `4f067dcb027a4362b467508a72ae01f9` (OAuth clients, grants, tokens) |
 | Worker loader | binding `LOADER` (`worker_loaders`), the Dynamic Workers that run `execute` scripts |
-| Vars | `WORKOS_CLIENT_ID=client_01M6E5ZDQ9XBYYE28XYN7H3XTJ`, `MCP_RESOURCE=https://day24.build40for40.com/mcp`, `REFLECTION_MODEL=claude-opus-5-5`, `RECALL_STRATEGY=fts` |
+| Vars | `WORKOS_CLIENT_ID=client_01M6E5ZDQ9XBYYE28XYN7H3XTJ`, `MCP_RESOURCE=https://encorexl.build40for40.com/mcp`, `REFLECTION_MODEL=claude-opus-5-5`, `RECALL_STRATEGY=fts` |
 | Secrets | `ANTHROPIC_API_KEY`, `WORKOS_API_KEY`. Neither is required to start: typed in `src/env.d.ts` as in Dumpling |
 | `account_id`, compatibility | `9b4d3e616e55585a0ae844f424717b43`, `2026-11-04`, flags `nodejs_compat`, `global_fetch_strictly_public` |
-| Routes | `build40for40.com/day24/api` and `build40for40.com/day24/api/*` (zone routes, more specific than the landing Worker's `build40for40.com/day24/*`), plus `day24.build40for40.com` as a custom domain |
+| Routes | `build40for40.com/day24/api` and `build40for40.com/day24/api/*` (zone routes, more specific than the landing Worker's `build40for40.com/day24/*`), plus `encorexl.build40for40.com` as a custom domain |
 | Other wrangler | `workers_dev: false`, `preview_urls: false`, `observability.enabled: true` |
 | Dependencies | Dumpling's exact versions: `@anthropic-ai/sdk`, `@cfworker/json-schema`, `@cloudflare/workers-oauth-provider@1.2.4`, `@modelcontextprotocol/server@2.4.0`, `agents@0.33.0`, `jose`, `zod`, `@day24/instructions: workspace:*`; dev `@cloudflare/vitest-plugin`, `typescript`, `vitest`, `wrangler` |
 
 Request handling, as Dumpling's `index.ts`:
 
 - `OAuthProvider` with `apiRoute: MCP_RESOURCE`, `apiHandler: mcpHandler`, `authorizeEndpoint: "/authorize"`, `tokenEndpoint: "/token"`, `clientRegistrationEndpoint: "/register"`, `clientIdMetadataDocumentEnabled: true`, `resourceMetadata: { resource: MCP_RESOURCE }`. The root `/.well-known/oauth-protected-resource` on the MCP host is rewritten to `/.well-known/oauth-protected-resource/mcp`.
-- `defaultHandler`: `signIn()` (only `/authorize` and `/callback` on the MCP origin), else the REST `api.fetch`. The REST API answers any host whose path starts with `BASE_PATH = "/day24/api"`, so `https://day24.build40for40.com/day24/api/...` works too. Anything else is `404 not_found`.
+- `defaultHandler`: `signIn()` (only `/authorize` and `/callback` on the MCP origin), else the REST `api.fetch`. The REST API answers any host whose path starts with `BASE_PATH = "/day24/api"`, so `https://encorexl.build40for40.com/day24/api/...` works too. Anything else is `404 not_found`.
 - Consent page copy says "Coach" where Dumpling says "Dumpling" (see open questions). Token props are `{ sub, client? }`.
-- MCP is stateless: `createMcpHandler(createCoachServer, { route: "/mcp", allowedHostnames: ["day24.build40for40.com"] })`, a new `McpServer` per request.
+- MCP is stateless: `createMcpHandler(createCoachServer, { route: "/mcp", allowedHostnames: ["encorexl.build40for40.com"] })`, a new `McpServer` per request.
 
 Logs are JSON lines with ids, counts and timings only, never what anyone said or what's in memory: `coach_tool` `{tool, ms, calls?, error?}`, `mcp_sign_in` `{client_id}`, `coach_reflection`, `coach_reflection_failed`, `coach_reflection_skipped`, `coach_consolidation`, `coach_consolidation_failed`.
 

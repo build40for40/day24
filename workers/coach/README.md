@@ -7,7 +7,7 @@ The contract (tables, endpoints, tools, signatures) is in [docs/spec.md](../../d
 ## How a request flows
 
 ```
-ChatGPT / Claude ─ OAuth token from this Worker ─▶ day24.build40for40.com/mcp ─▶ MCP tools ─┐
+ChatGPT / Claude ─ OAuth token from this Worker ─▶ encorexl.build40for40.com/mcp ─▶ MCP tools ─┐
                                                                                              ▼
 web or phone ─ WorkOS access token ─▶ build40for40.com/day24/api/* ─────────────────────▶ UserCoach
                                                                                   (one Durable Object per person,
@@ -94,7 +94,7 @@ Pushes to `main` deploy it from `.github/workflows/ci.yml`, sending the `ANTHROP
 
 ## Connect it
 
-The MCP URL is `https://day24.build40for40.com/mcp`. Sign in with your 40 for 40 WorkOS account when asked.
+The MCP URL is `https://encorexl.build40for40.com/mcp`. Sign in with your 40 for 40 WorkOS account when asked.
 
 ### Claude
 
