@@ -82,10 +82,21 @@ button:disabled { cursor: default; opacity: .45; }
 .empty { padding: 28px 4px 10px; text-align: center; }
 .empty h2 { margin: 0 0 6px; font-family: var(--display); font-weight: 500; font-size: 26px; }
 .empty p { margin: 0 auto; max-width: 32ch; color: var(--stone); }
+
+.clocks { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; }
+.clock { background: var(--graphite); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; display: grid; gap: 6px; }
+.clabel { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--ash); }
+.ctime { font-size: 30px; line-height: 1; color: var(--bone); }
+.ctime.go { color: var(--turquoise); }
+.cbtns { display: flex; flex-wrap: wrap; gap: 6px; }
+.cbtn { min-height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line); font-size: 13px; color: var(--stone); }
+.cbtn:hover { border-color: var(--tango); color: var(--bone); }
+.cbtn.main { background: var(--tango); border-color: var(--tango); color: var(--ink); font-weight: 600; }
 .loading { padding: 40px 0; text-align: center; color: var(--ash); }
 </style>
 </head>
 <body>
+<div id="clock"></div>
 <main id="root"><p class="loading">Loading your workout…</p></main>
 <!-- screen script -->
 </body>

@@ -54,6 +54,77 @@ const finished = (w: WorkoutView) => w.status === "done" && (w.rpe !== null || w
 const setsOf = (w: WorkoutView, item: WorkoutItem) => w.sets.filter((set) => set.item_id === item.id).sort((a, b) => a.set_number - b.set_number);
 const plannedSets = (w: WorkoutView) => w.items.reduce((sum, item) => sum + Math.max(item.sets ?? 1, setsOf(w, item).length), 0);
 
+
+/** One stopwatch and one rest countdown, for people who know how to train and just don't want to leave the chat for their phone's clock. */
+const clockRoot = document.getElementById("clock")!;
+const watch = { running: false, startedAt: 0, elapsed: 0 };
+const rest = { until: 0, total: 0, state: "idle" as "idle" | "running" | "done" };
+const REST_PRESETS = [30, 60, 90, 120, 180];
+const mmss = (ms: number) => {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
+};
+const watchMs = () => watch.elapsed + (watch.running ? Date.now() - watch.startedAt : 0);
+
+function renderClock(): void {
+  clockRoot.innerHTML = `<div class="clocks">
+    <div class="clock"><span class="clabel">Stopwatch</span><span class="ctime num" id="watch-time">${mmss(watchMs())}</span>
+      <div class="cbtns"><button class="cbtn main" data-clock="watch-toggle">${watch.running ? "Stop" : watchMs() ? "Resume" : "Start"}</button>${watchMs() && !watch.running ? `<button class="cbtn" data-clock="watch-reset">Reset</button>` : ""}</div></div>
+    <div class="clock"><span class="clabel">Rest</span><span class="ctime num${rest.state === "done" ? " go" : ""}" id="rest-time">${rest.state === "running" ? mmss(rest.until - Date.now() + 999) : rest.state === "done" ? "Go" : "0:00"}</span>
+      <div class="cbtns">${rest.state === "running" ? `<button class="cbtn" data-clock="rest-add">+15 s</button><button class="cbtn main" data-clock="rest-stop">Stop</button>` : REST_PRESETS.map((p) => `<button class="cbtn" data-clock="rest-start" data-s="${p}">${p < 60 ? p : p / 60 + "m"}${p < 60 ? "s" : ""}</button>`).join("")}</div></div></div>`;
+}
+
+function tickClock(): void {
+  const w = document.getElementById("watch-time");
+  if (w) w.textContent = mmss(watchMs());
+  if (rest.state === "running") {
+    const left = rest.until - Date.now();
+    if (left <= 0) {
+      rest.state = "done";
+      navigator.vibrate?.(300);
+      renderClock();
+      return;
+    }
+    const r = document.getElementById("rest-time");
+    if (r) r.textContent = mmss(left + 999);
+  }
+}
+window.setInterval(tickClock, 250);
+
+clockRoot.addEventListener("click", (event) => {
+  const el = (event.target as HTMLElement).closest<HTMLElement>("[data-clock]");
+  if (!el) return;
+  switch (el.dataset.clock) {
+    case "watch-toggle":
+      if (watch.running) {
+        watch.elapsed += Date.now() - watch.startedAt;
+        watch.running = false;
+      } else {
+        watch.startedAt = Date.now();
+        watch.running = true;
+      }
+      break;
+    case "watch-reset":
+      watch.elapsed = 0;
+      break;
+    case "rest-start": {
+      const s = Number(el.dataset.s);
+      rest.total = s * 1000;
+      rest.until = Date.now() + rest.total;
+      rest.state = "running";
+      break;
+    }
+    case "rest-add":
+      rest.until += 15_000;
+      break;
+    case "rest-stop":
+      rest.state = "idle";
+      break;
+  }
+  renderClock();
+});
+renderClock();
+
 const resultText = (result: CallResult) => (result.content ?? []).map((part) => part.text ?? "").join("\n").trim();
 
 async function call(name: string, args: Record<string, unknown>): Promise<CallResult> {
@@ -193,7 +264,7 @@ function render(): void {
     <div class="top"><button class="icon" data-act="week" data-dir="-1" aria-label="Previous week" ${state.busy ? "disabled" : ""}>‹</button>
     <h1>${h(program ?? week)}${program ? `<small>${week}</small>` : ""}</h1>
     <button class="icon" data-act="week" data-dir="1" aria-label="Next week" ${state.busy ? "disabled" : ""}>›</button></div>
-    ${focus}${renderWeekStrip(screen)}${flags}${body}<p class="hint">Tell your coach how it went in the chat, like "bench felt easy at 15 kg". They log it and adjust.</p>`;
+    ${focus}${renderWeekStrip(screen)}${flags}${body}<p class="hint">Tell your coach how it went in the chat, like "bench felt easy at 15 kg" or "failed at 7". They log it and adjust.</p>`;
 }
 
 async function loadHow(slug: string): Promise<void> {
