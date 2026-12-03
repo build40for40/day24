@@ -5,16 +5,23 @@ For Ben, to test and wire into the MCP and the Claude and ChatGPT lines. Drafts,
 | File | What it is | Where it goes |
 | --- | --- | --- |
 | `server-instructions.md` | The short MCP `instructions` text, under 512 characters | The server's `instructions`, and the ChatGPT custom line |
-| `guide.md` | The harness: flow, formats, safety, with slots | What `open_coach` returns, and the Claude skill body |
+| `skill/SKILL.md` | The Claude skill: triggers plus a pointer to `open_coach` | Claude plugin skill |
+| `chatgpt-custom-instructions.md` | One paragraph with the same triggers | ChatGPT custom instructions |
+| `core.md` | Always sent: who you are, precedence, feedback rule, safety, coach card, profile | `open_coach`, with the mode text in `{mode_text}` |
+| `modes/*.md` | One short file per mode: onboarding, plan, session, wrap-up, block end | Sent by `open_coach` for the current stage, and by the tool that changes mode |
 | `coaches/*.md` | One card per coach | Chosen card is inserted as `{coach_card}` |
+| `coaches/fixed-lines.md` | Server-written safety lines per coach | Returned as `say` in tool results |
+| `tool-results.md` | The shape every tool result takes | Spec for the tools |
+
+How these fit together, and the risks, are in `docs/architecture.md`.
 
 ## Slots the server fills
 
-`{coach_name}`, `{coach_list}` (names with taglines), `{coach_card}`, `{profile}`, `{injuries}`, `{block}`.
+`{coach_name}`, `{coach_list}` (names with taglines), `{coach_card}`, `{profile}`, `{injuries}`, `{block}`, `{mode}`, `{mode_text}`.
 
 ## Placeholder tool names
 
-`open_coach`, `remember`, `save_block`, `swap_exercise`, `log_workout`, `check_injuries`. Rename to match `docs/spec.md` (card 474) once it exists.
+`open_coach`, `remember`, `save_block`, `swap_exercise`, `start_session`, `log_workout`, `finish_session`, `finish_block`, `check_injuries`. Rename to match `docs/spec.md` (card 474) once it exists.
 
 ## A change from the earlier proposal
 
