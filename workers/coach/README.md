@@ -32,7 +32,7 @@ UserCoach alarm ─▶ Opus reflection after a logged workout ─▶ USER.md, ME
 | `get_history` | Past performance for an exercise or a date range |
 | `execute` | Runs a short JavaScript function against the `coach.*` API. The only way to save anything |
 
-The first six are read-only, so ChatGPT doesn't ask before using them. `execute` lets the model chain several steps in one call, and only what the script returns comes back:
+The first six are read-only, so ChatGPT doesn't ask before using them. All but `open_coach` also return their data as JSON in `structuredContent`, so a page that calls them, like a Claude artifact, can show the week without parsing text. `execute` lets the model chain several steps in one call, and only what the script returns comes back:
 
 ```js
 async () => {

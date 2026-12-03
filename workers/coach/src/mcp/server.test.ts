@@ -15,12 +15,13 @@ afterEach(() => {
 interface ToolResult {
   text: string;
   isError: boolean;
+  data?: any;
 }
 
 async function callTool(token: string, name: string, args: Record<string, unknown> = {}): Promise<ToolResult> {
   const { result, error } = await (await callMcp(token, "tools/call", { name, arguments: args })).rpc();
   if (error) throw new Error(`${name} failed: ${error.message}`);
-  return { text: result.content.map((part: { text: string }) => part.text).join("\n"), isError: result.isError === true };
+  return { text: result.content.map((part: { text: string }) => part.text).join("\n"), isError: result.isError === true, data: result.structuredContent };
 }
 
 /** Runs a script that should succeed, and returns what it returned. */
@@ -100,7 +101,9 @@ describe("the MCP server", () => {
     expect(planned).toEqual({ planned: expect.stringMatching(/^wk_/), readBack: [planned.planned], warnings: ["back-squat"] });
     const workoutId: string = planned.planned;
 
-    expect((await callTool(alice, "get_week")).text).toContain(`${workoutId} · gym · Fake lower body · planned`);
+    const week = await callTool(alice, "get_week");
+    expect(week.text).toContain(`${workoutId} · gym · Fake lower body · planned`);
+    expect(week.data).toMatchObject({ today, week: { focus: "Fake focus", workouts: [{ id: workoutId, status: "planned", items: [{ exercise_slug: "back-squat" }, { exercise_slug: "spanish-squat" }] }] } });
 
     const logged = await execute(alice, `async () => {
       const workout = await coach.logWorkout({ workout_id: "${workoutId}", as_planned: true, rpe: 7, feedback: "Fake feedback: the fake squats felt strong" });
@@ -143,6 +146,16 @@ describe("the MCP server", () => {
     expect(isError).toBe(true);
     expect(text).toMatch(/^Error: coach\.logSet: .*reps/s);
     expect(text).toContain("Nothing ran before it.");
+  });
+
+  it("gives a page every read as JSON too, except the guide", async () => {
+    const token = await signInToMcp(fakeUser(), workos);
+    expect((await callTool(token, "open_coach")).data).toBeUndefined();
+    expect((await callTool(token, "get_week")).data).toMatchObject({ week_start: expect.any(String), today: expect.any(String), week: null });
+    expect((await callTool(token, "search_exercises", { query: "back squat", limit: 1 })).data).toMatchObject({ exercises: [{ exercise: { slug: "back-squat" }, warnings: [] }] });
+    expect((await callTool(token, "get_exercise", { slug: "pull-up" })).data).toMatchObject({ exercise: { slug: "pull-up" }, warnings: [] });
+    expect((await callTool(token, "get_history", { exercise_slug: "pull-up" })).data).toMatchObject({ kind: "exercise", sessions: [], best: null });
+    expect((await callTool(token, "recall", { query: "fake nothing" })).data).toEqual({ hits: [] });
   });
 
   it("asks search_exercises for a query or a filter", async () => {
