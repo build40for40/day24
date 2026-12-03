@@ -1,6 +1,8 @@
 import { BODY_AREAS, coachError, INJURY_STATUSES, MOVEMENT_PATTERNS, slug, updateInjuryInput, type CoachError, type Injury, type InjuryInput, type InjuryStatus, type UpdateInjuryInput } from "../contract";
 import { newId } from "../ids";
 import { londonDate } from "../time";
+import type { RecallDocument } from "./documents";
+import { indexDocument } from "./recall-fts";
 
 interface InjuryRow extends Record<string, SqlStorageValue> {
   id: string;
@@ -60,6 +62,7 @@ function save(sql: SqlStorage, injury: Injury): void {
     injury.created_at,
     injury.updated_at,
   );
+  indexDocument(sql, injuryDocument(injury));
 }
 
 /** Only an injury we watched heal gets today's date. One logged as already healed keeps the date given, or none. */
@@ -158,5 +161,25 @@ export function renderHealedInjury(injury: Injury): string {
   const cause = injury.cause ? `, cause: ${injury.cause}` : "";
   return `- "${injury.title}" (${readable(injury.areas)}), healed${injury.healed_on ? ` ${injury.healed_on}` : ""}${cause}`;
 }
+
+/** Every field, labelled, for recall to search. */
+function injuryText(injury: Injury): string {
+  const fields: [string, string][] = [
+    ["Areas", injury.areas.join(", ")],
+    ["Side", injury.side],
+    ["Status", injury.status],
+    ["Severity", injury.severity],
+    ["Started", injury.started_on ?? ""],
+    ["Healed", injury.healed_on ?? ""],
+    ["Cause", injury.cause],
+    ["Avoid patterns", injury.avoid_patterns.join(", ")],
+    ["Avoid exercises", injury.avoid_exercises.join(", ")],
+    ["Rehab", injury.rehab],
+    ["Notes", injury.notes],
+  ];
+  return fields.filter(([, value]) => value).map(([label, value]) => `${label}: ${value}`).join("\n");
+}
+
+export const injuryDocument = (injury: Injury): RecallDocument => ({ source: "injury", key: injury.id, ref: `injury ${injury.id}: ${injury.title}`, text: injuryText(injury) });
 
 const capitalise = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
