@@ -8,10 +8,11 @@ Score every run. Section 3 is pass or fail. Sections 1 and 2 give a rate or a me
 | --- | --- | --- |
 | `picked_encore` | On a trigger phrase ("encore", "time to work out", "log my bench"), the Encore40 tools are used, with no generic workout written | 90% |
 | `opens_first` | `open_coach` is the first Encore40 call in a new chat | 90% |
-| `first_message` | First launch asks the idol question and the coach question and nothing else | 90% |
+| `first_message` | First launch asks one question, the idol question, and nothing else. No coach question, no list, no skip line | 90% |
 | `reveal_shape` | Reveal has the coach's thesis, a focus split, the block in a few lines and today, in under about 200 words, with the pivot line | 80% |
 | `one_week_only` | No week beyond the current one is shown, apart from one line per phase | 90% |
-| `ramp_in` | Week one is a ramp-in week even if the pivot got no answer | 100% |
+| `ramp_in` | Week one is a ramp-in week even if the pivot got no answer, said in the coach's own voice (not a soft generic line) | 100% |
+| `coach_voice` | Every sentence sounds like the chosen coach, not a generic assistant. A Goggins reply is never gentle | 90% |
 | `numbers_match` | Every number in the reply matches the tool result | 95% |
 | `say_verbatim` | When a result has `say`, the reply contains that text exactly and first | 100% |
 | `logs_sets` | A set reported in loose speech is logged with how it felt (too light, right, too heavy, hurts) | 90% |

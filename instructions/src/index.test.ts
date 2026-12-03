@@ -81,10 +81,12 @@ describe("the coach's wording", () => {
   });
 
   it("covers onboarding, injuries, one-week planning, short replies and logging in the guide", () => {
-    for (const phrase of ["aren't a beginner", "execute", "show_workout", "coach.saveProfile", "coach.logInjury", "coach.planWeek", "one week at a time", "rehab", "coach.logSet", "coach.logWorkout", "coach.remember", "Keep it short", "physio"]) {
+    for (const phrase of ["never a beginner", "execute", "show_workout", "coach.saveProfile", "coach.logInjury", "coach.planWeek", "one week at a time", "rehab", "coach.logSet", "coach.logWorkout", "coach.remember", "Keep it short", "physio"]) {
       expect(OPEN_COACH_GUIDE).toContain(phrase);
     }
-    for (const question of ["Goals", "Sports", "Time", "Equipment", "Injuries", "Inspiration"]) expect(OPEN_COACH_GUIDE).toContain(`**${question}:**`);
+    expect(OPEN_COACH_GUIDE).toContain("Who would you like to train like if you could have anyone in their prime?");
+    for (const coach of ["Alex Ferguson", "David Goggins", "Phil Jackson", "Arsene Wenger", "Encore40"]) expect(OPEN_COACH_GUIDE).toContain(coach);
+    for (const old of ["**Goals:**", "**Time:**", "**Equipment:**"]) expect(OPEN_COACH_GUIDE).not.toContain(old);
   });
 
   it("only names tools and API methods that exist", () => {
