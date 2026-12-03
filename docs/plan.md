@@ -23,8 +23,8 @@ One Worker, `day24-coach`, in `workers/coach`. It follows Dumpling (Day 13) file
 | Decision | Choice | Why |
 | --- | --- | --- |
 | **MCP stack** | `createMcpHandler` from `agents`, `@modelcontextprotocol/server`, `@cloudflare/workers-oauth-provider`, pinned to Dumpling's versions | Already proven with ChatGPT and Claude on Day 13 and Day 19 |
-| **Sign-in** | The shared WorkOS AuthKit app (production client), consent page then WorkOS, token carries the WorkOS user id | Same as Dumpling. The redirect URI `https://day24.build40for40.com/callback` is already added |
-| **Host** | MCP at `https://day24.build40for40.com/mcp` (Worker custom domain). REST API at `build40for40.com/day24/api` | OAuth discovery needs the host's root, and tokens are bound to one host. The landing page stays at `/day24/` |
+| **Sign-in** | The shared WorkOS AuthKit app (production client), consent page then WorkOS, token carries the WorkOS user id | Same as Dumpling. The redirect URI `https://encorexl.build40for40.com/callback` must be on the production client |
+| **Host** | MCP at `https://encorexl.build40for40.com/mcp` (Worker custom domain). REST API at `build40for40.com/day24/api` | OAuth discovery needs the host's root, and tokens are bound to one host. The landing page stays at `/day24/` |
 | **Database** | One `UserCoach` Durable Object per person with its own SQLite, named by WorkOS user id | The house pattern from Sous onward: nothing shared between people, and deleting an account is one wipe |
 | **Exercise catalogue** | A curated JSON file bundled with the Worker (strength, mobility, rehab, tennis drills), plus a per-person `custom_exercises` table | No shared database to run, and no conversation can change the shared library. The shape follows the Prag exercise library. The data is written fresh, not copied |
 | **Memory: who writes** | Tools with narrow fields, filed by code. Never free-form writes to memory files | The agent-memory skill's rule: free-form writes are how a message talks its way into long-term memory |

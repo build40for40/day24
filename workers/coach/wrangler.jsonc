@@ -8,7 +8,7 @@
   "vars": {
     "WORKOS_CLIENT_ID": "client_01M6E5ZDQ9XBYYE28XYN7H3XTJ",
     // The URL MCP clients connect to. Every OAuth token is bound to it, and its host serves sign-in and discovery.
-    "MCP_RESOURCE": "https://day24.build40for40.com/mcp",
+    "MCP_RESOURCE": "https://encorexl.build40for40.com/mcp",
     "REFLECTION_MODEL": "claude-opus-5-5",
     // How recall searches memory when a person hasn't picked their own: fts or words. See src/memory/recall.ts.
     "RECALL_STRATEGY": "fts"
@@ -28,7 +28,7 @@
     { "pattern": "build40for40.com/day24/api", "zone_name": "build40for40.com" },
     { "pattern": "build40for40.com/day24/api/*", "zone_name": "build40for40.com" },
     // The MCP server's own host, matching MCP_RESOURCE. Deploying creates the custom domain and its DNS record.
-    { "pattern": "day24.build40for40.com", "custom_domain": true }
+    { "pattern": "encorexl.build40for40.com", "custom_domain": true }
   ],
   "workers_dev": false,
   "preview_urls": false,

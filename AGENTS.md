@@ -85,7 +85,7 @@ Details and reasons are in `docs/plan.md`.
 
 - **MCP stack:** `createMcpHandler` from `agents`, `@modelcontextprotocol/server` and `@cloudflare/workers-oauth-provider`, pinned to Dumpling's versions.
 - **Sign-in:** the shared WorkOS AuthKit app, with the token carrying the WorkOS user id.
-- **Hosts:** MCP at `https://day24.build40for40.com/mcp`, REST API at `build40for40.com/day24/api`, landing page at `/day24/`.
+- **Hosts:** MCP at `https://encorexl.build40for40.com/mcp`, REST API at `build40for40.com/day24/api`, landing page at `/day24/`.
 - **Database:** one `UserCoach` Durable Object per person with its own SQLite, named by WorkOS user id.
 - **Exercise catalogue:** curated JSON bundled with the Worker, plus a per-person `custom_exercises` table.
 - **Memory:** tools with narrow fields, never free-form writes. Structured tables for what code reasons about (injuries, plans, logs), a markdown vault with versions for what the coach learns (`USER.md`, `MEMORY.md`, session notes).
