@@ -28,7 +28,7 @@ describe("buildBrief", () => {
         "### Today\n\nNothing planned today.",
         "### This week\n\nNo plan for this week yet.",
         "### Last logged\n\nNothing logged yet.",
-        "### Onboarding\n\nNeeded: ask the onboarding questions from the guide, then save them with execute (coach.saveProfile and coach.logInjury), before planning.",
+        "### Onboarding\n\nNeeded: first launch. Follow the Onboarding section of the guide: ask only the one idol question, then build the first block and save it with execute.",
       ].join("\n\n"),
     );
   });

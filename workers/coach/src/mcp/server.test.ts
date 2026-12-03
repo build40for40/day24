@@ -65,7 +65,7 @@ describe("the MCP server", () => {
     const alice = await signInToMcp(fakeUser(), workos);
     const today = londonDate(new Date());
 
-    expect((await callTool(alice, "open_coach")).text).toContain("Needed: ask the onboarding questions");
+    expect((await callTool(alice, "open_coach")).text).toContain("Needed: first launch");
 
     const onboarded = await execute(alice, `async () => {
       const { profile } = await coach.saveProfile({ goals: ["Fake goal: get the fake serve back"], sports: ["tennis"], days_per_week: 3, session_minutes: 60 });
