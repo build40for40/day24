@@ -22,6 +22,10 @@ jobs:
       - uses: build40for40/actions/setup@v1
         id: setup
       - run: pnpm --filter landing exec wrangler deploy --dry-run
+      - run: pnpm --filter @day24/instructions typecheck
+      - run: pnpm --filter @day24/instructions test
+      - run: pnpm --filter @day24/coach typecheck
+      - run: pnpm --filter @day24/coach test
       - uses: build40for40/actions/preview-worker@v1
         with:
           api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -36,6 +40,9 @@ jobs:
     concurrency:
       group: deploy
       cancel-in-progress: false
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      WORKOS_API_KEY: ${{ secrets.WORKOS_API_KEY }}
     steps:
       - uses: build40for40/actions/setup@v1
         id: setup
@@ -44,3 +51,11 @@ jobs:
           api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           working-directory: apps/landing
           package-manager: ${{ steps.setup.outputs.package-manager }}
+      - uses: build40for40/actions/deploy-worker@v1
+        with:
+          api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          working-directory: workers/coach
+          package-manager: ${{ steps.setup.outputs.package-manager }}
+          secrets: |
+            ANTHROPIC_API_KEY
+            WORKOS_API_KEY

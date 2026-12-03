@@ -1,0 +1,34 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "day24-coach",
+  "account_id": "9b4d3e616e55585a0ae844f424717b43",
+  "compatibility_date": "2026-11-04",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "main": "src/index.ts",
+  "vars": {
+    "WORKOS_CLIENT_ID": "client_01M6E5ZDQ9XBYYE28XYN7H3XTJ",
+    // The URL MCP clients connect to. Every OAuth token is bound to it, and its host serves sign-in and discovery.
+    "MCP_RESOURCE": "https://day24.build40for40.com/mcp",
+    "REFLECTION_MODEL": "claude-opus-5-5"
+  },
+  // Secrets, set by the deploy workflow or with `pnpm wrangler secret put <NAME>`, and in .dev.vars locally:
+  //   ANTHROPIC_API_KEY, WORKOS_API_KEY
+  // No "secrets.required" list, so `wrangler dev` starts without them. They're typed in src/env.d.ts.
+  "durable_objects": {
+    "bindings": [{ "name": "USER_COACH", "class_name": "UserCoach" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["UserCoach"] }],
+  // Dynamic Workers: the execute tool runs the model's script in a fresh isolate with no network.
+  "worker_loaders": [{ "binding": "LOADER" }],
+  // OAuth clients, grants and tokens for MCP sign-in. The namespace is called day24-oauth.
+  "kv_namespaces": [{ "binding": "OAUTH_KV", "id": "4f067dcb027a4362b467508a72ae01f9" }],
+  "routes": [
+    { "pattern": "build40for40.com/day24/api", "zone_name": "build40for40.com" },
+    { "pattern": "build40for40.com/day24/api/*", "zone_name": "build40for40.com" },
+    // The MCP server's own host, matching MCP_RESOURCE. Deploying creates the custom domain and its DNS record.
+    { "pattern": "day24.build40for40.com", "custom_domain": true }
+  ],
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": { "enabled": true }
+}
