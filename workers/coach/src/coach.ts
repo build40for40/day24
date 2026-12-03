@@ -20,13 +20,11 @@ import {
   type LogSetInput,
   type LogSetResult,
   type LogWorkoutInput,
-  type MuscleTargets,
   type NoteKind,
   type NoteSummary,
   type NoteVersion,
   type NoteView,
   type PlanWeekInput,
-  type PlannedExercise,
   type PlanWeekResult,
   type ProfilePatch,
   type PublicProfile,
@@ -221,15 +219,13 @@ export class UserCoach extends DurableObject<Env> {
       const day = date ?? today;
       const monday = weekStartOf(day);
       const injuries = this.injuries();
-      const planned = training.plannedExercises(sql, monday);
       return {
         today,
         date: day,
         week_start: monday,
         week: training.getWeek(sql, monday),
         injuries: injuries.map(({ id, title, status, areas, side }) => ({ id, title, status, areas, side })),
-        warnings: warningsFor(planned, injuries),
-        targets: muscleTargets(planned),
+        warnings: warningsFor(training.plannedExercises(sql, monday), injuries),
       };
     });
   }
@@ -312,15 +308,4 @@ export class UserCoach extends DurableObject<Env> {
     }
     await this.setNextAlarm().catch((e) => console.error(JSON.stringify({ event: "coach_reflection_failed", stage: "set_alarm", error: errorCode(e) })));
   }
-}
-
-/** What each planned workout works: a muscle is primary (2) if any exercise in it uses it as one, otherwise secondary (1). */
-function muscleTargets(planned: PlannedExercise[]): Record<string, MuscleTargets> {
-  const targets: Record<string, MuscleTargets> = {};
-  for (const { workout_id, exercise } of planned) {
-    const t = (targets[workout_id] ??= {});
-    for (const m of exercise.secondary_muscles) t[m] = Math.max(t[m] ?? 0, 1) as 1 | 2;
-    for (const m of exercise.primary_muscles) t[m] = 2;
-  }
-  return targets;
 }
