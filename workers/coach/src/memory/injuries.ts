@@ -62,10 +62,12 @@ function save(sql: SqlStorage, injury: Injury): void {
   );
 }
 
-/** A healed injury without a date healed today; one that's back to active or recovering isn't healed any more. */
-function healedOn(status: InjuryStatus, given: string | null | undefined, current: string | null, now: Date): string | null {
+/** Only an injury we watched heal gets today's date. One logged as already healed keeps the date given, or none. */
+function healedOn(status: InjuryStatus, given: string | null | undefined, before: Pick<Injury, "status" | "healed_on"> | null, now: Date): string | null {
   if (status !== "healed") return null;
-  return given ?? current ?? londonDate(now);
+  if (given) return given;
+  if (!before) return null;
+  return before.status === "healed" ? before.healed_on : londonDate(now);
 }
 
 export function logInjury(sql: SqlStorage, input: InjuryInput, now: Date): Injury {
@@ -109,7 +111,7 @@ export function updateInjury(sql: SqlStorage, input: UpdateInjuryInput, now: Dat
     avoid_patterns: changes.avoid_patterns ? known(MOVEMENT_PATTERNS, changes.avoid_patterns) : current.avoid_patterns,
     avoid_exercises: changes.avoid_exercises ? slugs(changes.avoid_exercises) : current.avoid_exercises,
     started_on: changes.started_on ?? current.started_on,
-    healed_on: healedOn(status, changes.healed_on, current.healed_on, now),
+    healed_on: healedOn(status, changes.healed_on, current, now),
     status,
     updated_at: now.toISOString(),
   };
@@ -154,7 +156,7 @@ export function renderInjury(injury: Injury): string {
 /** A healed injury in one line, for the brief. */
 export function renderHealedInjury(injury: Injury): string {
   const cause = injury.cause ? `, cause: ${injury.cause}` : "";
-  return `- "${injury.title}" (${readable(injury.areas)}), healed ${injury.healed_on ?? "at some point"}${cause}`;
+  return `- "${injury.title}" (${readable(injury.areas)}), healed${injury.healed_on ? ` ${injury.healed_on}` : ""}${cause}`;
 }
 
 const capitalise = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);

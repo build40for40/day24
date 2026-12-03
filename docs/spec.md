@@ -693,7 +693,7 @@ export function renderProfile(profile: PublicProfile): string;
 
 // memory/injuries.ts
 export function logInjury(sql: SqlStorage, input: InjuryInput, now: Date): Injury;  // defaults: side none, status active, severity moderate
-export function updateInjury(sql: SqlStorage, input: UpdateInjuryInput, now: Date): Injury | CoachError;  // healed without healed_on sets today
+export function updateInjury(sql: SqlStorage, input: UpdateInjuryInput, now: Date): Injury | CoachError;  // moving to healed without healed_on sets today; logged as already healed, it stays undated
 export function getInjury(sql: SqlStorage, id: string): Injury | null;
 export function listInjuries(sql: SqlStorage, statuses?: readonly InjuryStatus[]): Injury[];
 export function renderInjury(injury: Injury): string;
