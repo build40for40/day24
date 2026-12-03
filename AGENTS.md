@@ -64,6 +64,8 @@ Don't record architecture, design or tech choices here until the team has made t
 - **Text only:** no voice models for now.
 - **Coaches are real, named people**, each with a short tagline, for example David Goggins ("Toughest man on the planet") and Alex Ferguson (a demanding disciplinarian with deep paternal warmth). The set should cover a breadth of personalities and coaching styles, and the user picks one in onboarding.
 - **Fifth coach:** a neutral one that changes with the user over time.
+- **Default coach: Alex Ferguson.** Anyone who skips the coach question gets him, not the neutral coach.
+- **Brand (3 December):** direction "Members' Club", in `brand/brand.json` and `brand/tokens.css`. Dark base (Ink), Bone text, one orange accent (Tango) with turquoise for done and good news. Cormorant Garamond for headlines, Inter for body, IBM Plex Mono for numbers. Mark: Encore XL (40 in Roman numerals). Never a cold white lab, a locker room, a stage or spotlight, or gym bro. Read `brand/brand.json` before building any UI or writing anything users will see.
 - **Nutrition:** a stretch goal, not part of the MVP.
 - **Opening music:** a stretch goal. Ignore it for now. Notes on what the hosts allow are in `docs/harness-and-personality.md`, section 12.
 
