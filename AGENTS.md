@@ -14,6 +14,7 @@ A pnpm workspace, so the day can add artifacts without restructuring.
 
 - `apps/landing`: the landing page. Plain HTML in `public/day24/`, served as static assets by a Cloudflare Worker named `day24`. The folder is named after the URL path so the files match it.
 - `workers/coach`: the `day24-coach` Worker (`@day24/coach`). OAuth and the MCP server for ChatGPT and Claude, a REST API, and one `UserCoach` Durable Object per person. See `workers/coach/README.md`.
+- `workers/coach/screen`: the workout screen, an MCP App that `show_workout` draws in the chat. Built into `src/mcp/screen-html.generated.ts` (gitignored) by `scripts/build-screen.mjs`.
 - `instructions`: `@day24/instructions`, every tool name, description and the guide `open_coach` returns, plus the custom-instruction lines.
 - `plugin/skills/coach`: the Claude skill, generated from `instructions` with `pnpm --filter @day24/instructions skill`.
 - `docs`: `plan.md` (the shape and the decisions) and `spec.md` (the contract).
@@ -72,5 +73,6 @@ Details and reasons are in `docs/plan.md`.
 - **One week at a time:** a program holds a goal and a run of weeks, but only the current week has workouts.
 - **Injury safety:** each injury lists patterns and exercises to avoid, and planning and exercise search return warnings against active injuries.
 - **Instructions:** one `instructions/` package holds every tool name, description and the guide, and the Claude skill is generated from it.
-- **Writes:** six read-only tools, and one `execute` tool that runs a model-written script against a typed `coach.*` API in a Dynamic Worker (the `LOADER` binding) with no network. It replaced the nine write tools.
-- **Not in this build:** nutrition, the voice client, video form feedback, a widget, importing a large open exercise dataset.
+- **Writes:** seven read-only tools, and one `execute` tool that runs a model-written script against a typed `coach.*` API in a Dynamic Worker (the `LOADER` binding) with no network. It replaced the nine write tools.
+- **Workout screen:** `show_workout` draws the week and the day's session as an MCP App in Claude and ChatGPT. Its taps go through `screen_*` tools only the screen can call, so the model's tool list stays as it was.
+- **Not in this build:** nutrition, the voice client, video form feedback, importing a large open exercise dataset.

@@ -33,6 +33,7 @@ One Worker, `day24-coach`, in `workers/coach`. It follows Dumpling (Day 13) file
 | **One week at a time** | A program holds a goal and a run of weeks, but only the current week has workouts. `coach.planWeek` writes one week | From the brief: the person never sees next month |
 | **Injury safety** | Each injury lists movement patterns and exercises to avoid. Planning and exercise search check against active injuries and return warnings | From the brief: warn before repeating what caused an injury |
 | **Instructions** | One `instructions/` package holds every tool name, description and the guide `open_coach` returns. The Claude skill is generated from it | Dumpling's pattern. Tool descriptions stay short and stable, the guide is where tuning happens |
+| **Workout screen** | `show_workout` draws one screen, served by the Worker as an MCP App, in Claude and ChatGPT. Taps go through `screen_*` tools visible to the screen only | Built once, the same for everyone and every day, with no code written in the chat. App-only tools bring back narrow writes for taps without growing the model's tool list. Card 486 |
 | **Writes: one execute tool** | Six read-only tools, and one `execute` tool that runs a script the model writes against a typed `coach.*` API in a Dynamic Worker with no network. The nine write tools it replaced are its methods | One call can chain steps (search, plan, read back) instead of one round trip each, and only the values the script returns come back. Reads stay separate so ChatGPT never asks to approve a lookup. Card 485 |
 
 ## Memory structure
@@ -57,6 +58,7 @@ One Worker, `day24-coach`, in `workers/coach`. It follows Dumpling (Day 13) file
 | `search_exercises` | Searches the catalogue and their own exercises, flagging anything an active injury rules out |
 | `get_exercise` | One exercise in full: instructions, cues, substitutes |
 | `get_week` | This week, or a past one |
+| `show_workout` | The workout screen: the week and one day's session, tapped through in the chat |
 | `get_history` | Past performance for an exercise or a date range |
 | `execute` | Runs a script against `coach.*`, the only way to save: `saveProfile`, `remember`, `addExercise`, `logInjury`, `updateInjury`, `planWeek`, `updateWorkout`, `logWorkout`, `logSet`, plus the reads |
 
@@ -79,4 +81,4 @@ Each one is a card on the Superthread `day24` board and one subagent in the work
 
 ## Not in this build
 
-Nutrition, the voice client, video form feedback, a widget, and importing a large open exercise dataset.
+Nutrition, the voice client, video form feedback, and importing a large open exercise dataset. The workout screen (card 486) brought in the one widget.

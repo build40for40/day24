@@ -231,6 +231,13 @@ export const logWorkoutInput = z.object({
   sets: z.array(setInput).max(80).optional(),
 });
 export const logSetInput = setInput.extend({ workout_id: id.optional() });
+export const showWorkoutInput = z.object({ date: isoDate.optional() });
+export const screenSetInput = setInput.omit({ exercise_slug: true }).extend({ item_id: id });
+export const undoSetInput = z.object({ set_id: id });
+export const finishWorkoutInput = logWorkoutInput.pick({ rpe: true, minutes: true, pain: true, feedback: true, as_planned: true }).extend({ workout_id: id });
+export const skipWorkoutInput = z.object({ workout_id: id, reason: text(1000).optional() });
+export const restoreWorkoutInput = z.object({ workout_id: id });
+export const moveWorkoutInput = z.object({ workout_id: id, date: isoDate });
 export const historyQuery = z.object({
   exercise_slug: slug.optional(),
   from: isoDate.optional(),
@@ -390,6 +397,15 @@ export interface WeekView {
   focus: string;
   workouts: WorkoutView[];
 }
+/** What the workout screen draws: one week, the day picked in it, and what active injuries flag in its plan. */
+export interface WorkoutScreen {
+  today: string;
+  date: string;
+  week_start: string;
+  week: WeekView | null;
+  injuries: Pick<Injury, "id" | "title" | "status" | "areas" | "side">[];
+  warnings: InjuryWarning[];
+}
 export interface PlannedExercise {
   exercise: Exercise;
   workout_id: string;
@@ -460,6 +476,7 @@ export type CoachErrorCode =
   | "injury_not_found"
   | "workout_not_found"
   | "item_not_found"
+  | "set_not_found"
   | "note_not_found"
   | "version_not_found"
   | "exercise_exists"
@@ -477,6 +494,7 @@ export const COACH_ERROR_STATUS: Record<CoachErrorCode, number> = {
   injury_not_found: 404,
   workout_not_found: 404,
   item_not_found: 404,
+  set_not_found: 404,
   note_not_found: 404,
   version_not_found: 404,
   exercise_exists: 409,

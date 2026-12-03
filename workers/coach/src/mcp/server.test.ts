@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { COACH_TOOLS, SERVER_INSTRUCTIONS, executeToolDescription } from "@day24/instructions";
+import { COACH_TOOLS, SCREEN_TOOLS, SERVER_INSTRUCTIONS, executeToolDescription } from "@day24/instructions";
 import { callMcp, fakeInjury, fakeUser, mockWorkos, signInToMcp, type WorkosMock } from "../testing";
 import { londonDate } from "../time";
 import { API_TYPES } from "./api";
@@ -39,11 +39,11 @@ describe("the MCP server", () => {
     expect(result.instructions).toBe(SERVER_INSTRUCTIONS);
   });
 
-  it("lists the read tools and execute, with their hints, one described input per contract field and the coach API in execute's description", async () => {
+  it("lists the read tools, execute and the screen's taps, with their hints, one described input per contract field and the coach API in execute's description", async () => {
     const token = await signInToMcp(fakeUser(), workos);
     const { tools } = (await (await callMcp(token, "tools/list")).rpc()).result;
-    expect(tools.map((tool: { name: string }) => tool.name)).toEqual(COACH_TOOLS.map((tool) => tool.name));
-    for (const expected of COACH_TOOLS) {
+    expect(tools.map((tool: { name: string }) => tool.name).sort()).toEqual([...COACH_TOOLS, ...SCREEN_TOOLS].map((tool) => tool.name).sort());
+    for (const expected of [...COACH_TOOLS, ...SCREEN_TOOLS]) {
       const listed = tools.find((tool: { name: string }) => tool.name === expected.name);
       expect(listed.title).toBe(expected.title);
       expect(listed.annotations).toMatchObject(expected.annotations);
@@ -52,7 +52,7 @@ describe("the MCP server", () => {
       for (const [key, description] of Object.entries(expected.inputs)) expect(properties[key].description).toBe(description);
     }
     const readOnly = tools.filter((tool: { annotations: { readOnlyHint: boolean } }) => tool.annotations.readOnlyHint).map((tool: { name: string }) => tool.name);
-    expect(readOnly.sort()).toEqual(["get_exercise", "get_history", "get_week", "open_coach", "recall", "search_exercises"]);
+    expect(readOnly.sort()).toEqual(["get_exercise", "get_history", "get_week", "open_coach", "recall", "search_exercises", "show_workout"]);
     expect(tools.find((tool: { name: string }) => tool.name === "execute").description).toBe(executeToolDescription(API_TYPES));
   });
 

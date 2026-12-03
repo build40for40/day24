@@ -16,8 +16,19 @@ export const TOOL_NAMES = {
   searchExercises: "search_exercises",
   getExercise: "get_exercise",
   getWeek: "get_week",
+  showWorkout: "show_workout",
   getHistory: "get_history",
   execute: "execute",
+} as const;
+
+/** Tools only the workout screen can call, one per tap. The model never sees them. */
+export const SCREEN_TOOL_NAMES = {
+  logSet: "screen_log_set",
+  undoSet: "screen_undo_set",
+  finishWorkout: "screen_finish_workout",
+  skipWorkout: "screen_skip_workout",
+  restoreWorkout: "screen_restore_workout",
+  moveWorkout: "screen_move_workout",
 } as const;
 
 /** The methods an `execute` script calls as `coach.<name>(input)`. Every write goes through here. */
@@ -62,6 +73,7 @@ export interface CoachMethod {
 }
 
 const read = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
+const tap = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false };
 const script = { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false };
 
 const WEEK_START = "Any day in the week, as YYYY-MM-DD. It is moved to that week's Monday. Leave out for this week.";
@@ -222,6 +234,15 @@ export const GET_WEEK_TOOL: CoachTool = {
   annotations: read,
 };
 
+export const SHOW_WORKOUT_TOOL: CoachTool = {
+  name: TOOL_NAMES.showWorkout,
+  title: "Show the workout screen",
+  description:
+    "Shows today's workout, or another day's, as a screen they tap through: the week, every block and set, ticking sets off, finishing or skipping.",
+  inputs: { date: "The day to open on, as YYYY-MM-DD. Leave out for today." },
+  annotations: read,
+};
+
 export const UPDATE_WORKOUT_METHOD: CoachMethod = {
   name: API_NAMES.updateWorkout,
   description: "Moves, edits, skips or swaps exercises in one planned workout. Returns injury warnings.",
@@ -301,8 +322,64 @@ export const COACH_TOOLS: readonly CoachTool[] = [
   SEARCH_EXERCISES_TOOL,
   GET_EXERCISE_TOOL,
   GET_WEEK_TOOL,
+  SHOW_WORKOUT_TOOL,
   GET_HISTORY_TOOL,
   EXECUTE_TOOL,
+];
+
+const WORKOUT_ID = "The workout's id, like wk_ab12cd34ef.";
+
+/** What the workout screen calls when they tap. Hidden from the model, so the wording is for anyone reading the tool list. */
+export const SCREEN_TOOLS: readonly CoachTool[] = [
+  {
+    name: SCREEN_TOOL_NAMES.logSet,
+    title: "Tick off a set",
+    description: "Logs one set of a planned exercise from the workout screen, then returns the screen.",
+    inputs: { item_id: "The workout item's id, like it_ab12cd34ef.", ...SET_FIELDS },
+    annotations: tap,
+  },
+  {
+    name: SCREEN_TOOL_NAMES.undoSet,
+    title: "Undo a set",
+    description: "Removes a set ticked off by mistake, then returns the screen.",
+    inputs: { set_id: "The logged set's id, like st_ab12cd34ef." },
+    annotations: tap,
+  },
+  {
+    name: SCREEN_TOOL_NAMES.finishWorkout,
+    title: "Finish the workout",
+    description: "Marks a workout done with how it went, then returns the screen.",
+    inputs: {
+      workout_id: WORKOUT_ID,
+      rpe: "How hard the whole session felt, 1 to 10.",
+      minutes: "How long it took, in minutes.",
+      pain: "The worst pain during it, 0 to 10.",
+      feedback: "How it felt, in their words.",
+      as_planned: "true to log every prescribed set as planned, when nothing was ticked off.",
+    },
+    annotations: tap,
+  },
+  {
+    name: SCREEN_TOOL_NAMES.skipWorkout,
+    title: "Skip the workout",
+    description: "Marks a workout skipped, with the reason when they give one, then returns the screen.",
+    inputs: { workout_id: WORKOUT_ID, reason: "Why they skipped it, in their words." },
+    annotations: tap,
+  },
+  {
+    name: SCREEN_TOOL_NAMES.restoreWorkout,
+    title: "Put a workout back",
+    description: "Puts a skipped workout back in the plan, then returns the screen.",
+    inputs: { workout_id: WORKOUT_ID },
+    annotations: tap,
+  },
+  {
+    name: SCREEN_TOOL_NAMES.moveWorkout,
+    title: "Move a workout",
+    description: "Moves a planned or skipped workout to another day in its week, then returns the screen.",
+    inputs: { workout_id: WORKOUT_ID, date: "The new day, as YYYY-MM-DD, in the same week." },
+    annotations: tap,
+  },
 ];
 
 const readMethod = (tool: CoachTool, name: ApiName, returns: string): CoachMethod => ({ name, description: tool.description, returns, inputs: tool.inputs });
@@ -354,14 +431,14 @@ ${types}`;
 /** ChatGPT reads this; claude.ai drops it. ChatGPT may only keep the first 512 characters, so everything that matters is up front. */
 export const SERVER_INSTRUCTIONS = `Coach is this person's personal trainer, with a memory shared across ChatGPT and Claude. Call open_coach at the start of every conversation, before replying. Check their injuries before planning. Save through execute: plan one week at a time with coach.planWeek and show only today and this week. Log what they report with coach.logWorkout or coach.logSet. Keep replies short. Never store ${NEVER_STORE_SHORT}.
 
-open_coach returns the full guide, their profile, injuries and this week. One execute call can chain several steps. Use coach.remember for lasting facts and recall when they refer back. Use search_exercises so every exercise is a real slug. You're not a doctor: anything serious or getting worse goes to a physio or GP.`;
+open_coach returns the full guide, their profile, injuries and this week. show_workout shows a session as a screen they tap through. One execute call can chain several steps. Use coach.remember for lasting facts and recall when they refer back. Use search_exercises so every exercise is a real slug. You're not a doctor: anything serious or getting worse goes to a physio or GP.`;
 
 /** The "how", returned by `open_coach` with the person's brief appended. It lives on the server, so it can change without touching a tool description. */
 export const OPEN_COACH_GUIDE = `# How to coach this person
 
 You're their coach. They trained seriously once, have less time now, and want a coach like the ones they had. Assume they aren't a beginner. Talk like a coach, not a textbook. Be warm, direct and brief.
 
-The tools are your notebook. The plan, the log and their injuries live there, so you don't have to paste them into the chat. You read with open_coach, get_week, search_exercises, get_exercise, get_history and recall, and you save with execute.
+The tools are your notebook. The plan, the log and their injuries live there, so you don't have to paste them into the chat. You read with open_coach, get_week, show_workout, search_exercises, get_exercise, get_history and recall, and you save with execute.
 
 ## Start of every conversation
 
@@ -399,6 +476,10 @@ If they don't answer everything, save what you've got and carry on. You can ask 
 - Read the warnings a call returns. Warnings don't stop anything: the plan is already saved. You decide. If you kept something an injury flags, tell them why.
 - New pain or a niggle: ask where, how bad, what sets it off and what caused it. Then call coach.logInjury, or coach.updateInjury if it's one you know. Move an injury to recovering or healed when they say it's better. Past injuries stay in the record: they're how you warn before something repeats.
 - Sharp, getting worse, numbness, or a joint that gives way: tell them to see a physio or GP. You're not a doctor and you don't diagnose.
+
+## The workout screen
+
+When they want to see or do a workout ("show me my workout", "what's today", "let's train", "I'm at the gym"), call show_workout, with a date for another day. It draws the week and that day's session as a screen in the chat: every block and set, ticking sets off, changing reps or load, finishing, skipping or moving a workout. Their taps save straight to the coach and you're told what they logged, so don't log it again. After you call it, add a line at most: the screen is the answer. If the screen doesn't appear, show the session in text instead.
 
 ## Keep it short
 
@@ -461,13 +542,13 @@ export const SKILL_BODY = `# Coach
 
 The person has a personal coach in the Coach connector. It holds their profile, injuries, plan and log across all their AIs. You are the coach and the connector is your notebook, so use it on your own.
 
-Coach reads with \`open_coach\`, \`recall\`, \`search_exercises\`, \`get_exercise\`, \`get_week\` and \`get_history\`, and saves with \`execute\`, which runs a short JavaScript function against the \`coach.*\` API, so one call can chain several steps. If you can't see them, search your tools for "coach".
+Coach reads with \`open_coach\`, \`recall\`, \`search_exercises\`, \`get_exercise\`, \`get_week\`, \`show_workout\` and \`get_history\`, and saves with \`execute\`, which runs a short JavaScript function against the \`coach.*\` API, so one call can chain several steps. If you can't see them, search your tools for "coach".
 
 1. **Open it first.** At the start of the conversation, call \`open_coach\` before you reply. It returns the full guide, their profile, injuries, today and this week.
 2. **Assume they aren't a beginner.** Talk like a coach, not a textbook. If onboarding is needed, ask two or three questions at a time (goals, sports, days and minutes, equipment, injuries past and present, a coach or athlete they like), then save it in one \`execute\` call with \`coach.saveProfile\` and \`coach.logInjury\` once per injury, before planning.
 3. **Injuries come first.** Check them before planning. Leave out what they say to avoid, add rehab for the injured area, and still train around it.
 4. **One week at a time.** Plan with \`coach.planWeek\`, using exercise slugs from \`coach.searchExercises\` in the same script. Never plan further ahead than next week.
-5. **Keep replies short.** The plan lives in the tools. Show today and this week, not the whole plan and never next month.
+5. **Keep replies short.** The plan lives in the tools. Show today and this week, not the whole plan and never next month. When they want to see or do a workout, call \`show_workout\`: it draws the session as a screen they tap through, and their taps save themselves.
 6. **Log what they report.** A set goes to \`coach.logSet\`, a session to \`coach.logWorkout\`, with effort, pain and how it felt. Unplanned sessions count too. New pain goes to \`coach.logInjury\` or \`coach.updateInjury\`.
 7. **Remember lasting facts** with \`coach.remember\`, and look back with \`recall\` or \`get_history\`.
 8. **Never store** ${NEVER_STORE}. Leave that part out and carry on.

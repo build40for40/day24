@@ -3,6 +3,7 @@ import { isCoachError, type CoachError, type Injury, type PlanWeekInput, type Pr
 import { withSql } from "./testing";
 import {
   activeProgram,
+  deleteSet,
   formatPrescription,
   formatSet,
   getHistory,
@@ -382,6 +383,41 @@ describe("logSet", () => {
       expectError(logSet(sql, { workout_id: "wk_fakefake00", exercise_slug: "back-squat", reps: 5 }, NOW), "workout_not_found");
       expectError(logSet(sql, { workout_id: legs.id, exercise_slug: "fake-nonsense", reps: 5 }, NOW), "unknown_exercises");
       expect(count(sql, "set_logs")).toBe(0);
+    });
+  });
+});
+
+describe("deleteSet", () => {
+  it("removes a set and renumbers the later sets of that exercise", async () => {
+    await withSql((sql) => {
+      const legs = titled(plan(sql).week, "Fake lower body");
+      const squat = legs.items[0];
+      const sets = [80, 85, 90].map((load_kg) => ok(logSet(sql, { item_id: squat.id, reps: 6, load_kg }, NOW)).set);
+      ok(logSet(sql, { item_id: legs.items[1].id, reps: 10, load_kg: 60 }, NOW));
+      const workout = ok(deleteSet(sql, sets[0].id, LATER));
+      expect(workout.status).toBe("done");
+      expect(workout.sets.map((set) => [set.exercise_slug, set.set_number, set.load_kg])).toEqual([
+        ["back-squat", 1, 85],
+        ["back-squat", 2, 90],
+        ["romanian-deadlift", 1, 60],
+      ]);
+      expect(sql.exec("SELECT reflect_after FROM workouts WHERE id = ?", legs.id).one().reflect_after).toBe("2026-12-03T15:20:00.000Z");
+      expectError(deleteSet(sql, sets[0].id, LATER), "set_not_found");
+    });
+  });
+
+  it("puts a planned workout back to planned once its last set is gone, unless it was finished", async () => {
+    await withSql((sql) => {
+      const week = plan(sql).week;
+      const legs = titled(week, "Fake lower body");
+      const { set } = ok(logSet(sql, { item_id: legs.items[0].id, reps: 6, load_kg: 80 }, NOW));
+      expect(ok(deleteSet(sql, set.id, LATER))).toMatchObject({ status: "planned", logged_at: null, sets: [] });
+      expect(sql.exec("SELECT reflect_after FROM workouts WHERE id = ?", legs.id).one().reflect_after).toBeNull();
+
+      const upper = titled(week, "Fake upper body");
+      const finished = ok(logSet(sql, { item_id: upper.items[0].id, reps: 8, load_kg: 70 }, NOW)).set;
+      ok(logWorkout(sql, { workout_id: upper.id, rpe: 7 }, NOW));
+      expect(ok(deleteSet(sql, finished.id, LATER))).toMatchObject({ status: "done", rpe: 7, sets: [] });
     });
   });
 });

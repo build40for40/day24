@@ -7,6 +7,8 @@ import {
   CUSTOM_INSTRUCTIONS,
   EXECUTE_TOOL,
   OPEN_COACH_GUIDE,
+  SCREEN_TOOLS,
+  SCREEN_TOOL_NAMES,
   SERVER_INSTRUCTIONS,
   SKILL_DESCRIPTION,
   TOOL_NAMES,
@@ -45,6 +47,16 @@ describe("the coach's wording", () => {
     }
   });
 
+  it("has one screen tool per name, none clashing with the model's, each a write that never destroys", () => {
+    expect(SCREEN_TOOLS.map((t) => t.name)).toEqual(Object.values(SCREEN_TOOL_NAMES));
+    for (const tool of SCREEN_TOOLS) {
+      expect(tool.name).toMatch(/^screen_[a-z_]+$/);
+      expect(tool.description.length).toBeGreaterThan(30);
+      expect(tool.annotations).toEqual({ readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false });
+      for (const text of Object.values(tool.inputs)) expect(text.length).toBeGreaterThan(5);
+    }
+  });
+
   it("has one API method per name, in order, each saying what it returns", () => {
     expect(COACH_API.map((m) => m.name)).toEqual(Object.values(API_NAMES));
     for (const method of COACH_API) {
@@ -69,7 +81,7 @@ describe("the coach's wording", () => {
   });
 
   it("covers onboarding, injuries, one-week planning, short replies and logging in the guide", () => {
-    for (const phrase of ["aren't a beginner", "execute", "coach.saveProfile", "coach.logInjury", "coach.planWeek", "one week at a time", "rehab", "coach.logSet", "coach.logWorkout", "coach.remember", "Keep it short", "physio"]) {
+    for (const phrase of ["aren't a beginner", "execute", "show_workout", "coach.saveProfile", "coach.logInjury", "coach.planWeek", "one week at a time", "rehab", "coach.logSet", "coach.logWorkout", "coach.remember", "Keep it short", "physio"]) {
       expect(OPEN_COACH_GUIDE).toContain(phrase);
     }
     for (const question of ["Goals", "Sports", "Time", "Equipment", "Injuries", "Inspiration"]) expect(OPEN_COACH_GUIDE).toContain(`**${question}:**`);

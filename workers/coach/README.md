@@ -29,10 +29,11 @@ UserCoach alarm ─▶ Opus reflection after a logged workout ─▶ USER.md, ME
 | `search_exercises` | Searches the catalogue and their own exercises, flagging anything an active injury rules out |
 | `get_exercise` | One exercise in full |
 | `get_week` | This week, or another |
+| `show_workout` | Draws the workout screen for today, or another day |
 | `get_history` | Past performance for an exercise or a date range |
-| `execute` | Runs a short JavaScript function against the `coach.*` API. The only way to save anything |
+| `execute` | Runs a short JavaScript function against the `coach.*` API. The only way the model saves anything |
 
-The first six are read-only, so ChatGPT doesn't ask before using them. All but `open_coach` also return their data as JSON in `structuredContent`, so a page that calls them, like a Claude artifact, can show the week without parsing text. `execute` lets the model chain several steps in one call, and only what the script returns comes back:
+The first seven are read-only, so ChatGPT doesn't ask before using them. All but `open_coach` also return their data as JSON in `structuredContent`, so a page that calls them, like a Claude artifact, can show the week without parsing text. `execute` lets the model chain several steps in one call, and only what the script returns comes back:
 
 ```js
 async () => {
@@ -55,6 +56,24 @@ async () => {
 
 The script runs in a Dynamic Worker (the `LOADER` binding) with no network and nothing in scope but `coach`, whose methods are bound to the signed-in person on the host. Each call is checked against the same zod schemas as the REST API and saves as it runs.
 
+## The workout screen
+
+`show_workout` is an [MCP App](https://modelcontextprotocol.io/extensions/apps/overview): its `_meta.ui.resourceUri` points at `ui://coach/workout.html`, one self-contained HTML page served as `text/html;profile=mcp-app`, which Claude and ChatGPT draw in the chat in a sandboxed frame. It shows the week as a strip of days and the chosen day's sessions block by block (`A1`, `A2` for a superset), with each set as a plate to tick off, steppers for reps, load, time or distance, a rest countdown, the injury flags, and finishing, skipping, putting back or moving a workout.
+
+Every tap calls one of the screen's own tools, which have `visibility: ["app"]` so the model never sees them, and each returns the whole screen again so the page redraws from what was saved:
+
+| Tool | Calls |
+| --- | --- |
+| `screen_log_set` | `logSet` with the item's id |
+| `screen_undo_set` | `deleteSet`, which renumbers the later sets and puts an untouched planned workout back to planned |
+| `screen_finish_workout` | `logWorkout` with effort, minutes, pain and feedback, or `as_planned` |
+| `screen_skip_workout` | `logWorkout` skipped with the reason, or `updateWorkout` for a workout later in the week, so it isn't moved to today |
+| `screen_restore_workout`, `screen_move_workout` | `updateWorkout` |
+
+After each tap the page updates the model's context with what's logged, and finishing or skipping posts a short message into the chat so the coach can answer it.
+
+The page lives in `screen/`: `index.html` for the markup and styles, `main.ts` for the `App` from `@modelcontextprotocol/ext-apps`. `scripts/build-screen.mjs` bundles it with esbuild into one inline script and writes `src/mcp/screen-html.generated.ts`, which is gitignored. `test`, `typecheck`, and wrangler's `build` step before `dev` and `deploy` all run it, or run it on its own with `pnpm --filter @day24/coach screen`.
+
 The REST API under `build40for40.com/day24/api` serves the same data to a web or phone client. There's no route for planning a week: planning is the coach's job.
 
 ## Memory
@@ -66,7 +85,7 @@ The REST API under `build40for40.com/day24/api` serves the same data to a web or
 | `sessions/<date>-<id>.md` | One note per logged workout | Reflection |
 | `injuries` table | Areas, cause, status, what to avoid, rehab notes | `coach.logInjury`, `coach.updateInjury` |
 | `programs`, `weeks`, `workouts`, `workout_items` | The plan, one week at a time | `coach.planWeek`, `coach.updateWorkout` |
-| `set_logs` | Sets, load, effort and pain | `coach.logWorkout`, `coach.logSet` |
+| `set_logs` | Sets, load, effort and pain | `coach.logWorkout`, `coach.logSet`, the workout screen |
 | `file_versions` | Every change to a note | Code |
 
 Memory is only ever written through `coach.*` methods with narrow fields, never free-form.
