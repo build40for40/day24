@@ -347,7 +347,7 @@ export interface InjuryWarning {
 
 ## 7. MCP tools
 
-Six read-only tools return compact readable text with ids for the chat. All but `open_coach` also return the same data as JSON in `structuredContent`, for a page that calls them, like a Claude artifact through the `mcp` capability: `recall` `{ hits }`, `search_exercises` `{ exercises }`, `get_exercise` `{ exercise, warnings }`, `get_week` `{ week_start, today, week }` and `get_history` the `History`. Every write goes through one more tool, `execute`, which runs a short script the model writes against the `coach.*` API. A `CoachError` from a read tool comes back as `{ content: [text(error.message)], isError: true }`. Input schemas are the zod schemas in `contract.ts` (section 9); each top-level field gets `.describe(tool.inputs[field])` from `@day24/instructions`. Annotations:
+Seven read-only tools return compact readable text with ids for the chat. All but `open_coach` also return the same data as JSON in `structuredContent`, for a page that calls them, like a Claude artifact through the `mcp` capability: `recall` `{ hits }`, `search_exercises` `{ exercises }`, `get_exercise` `{ exercise, warnings }`, `get_week` `{ week_start, today, week }`, `show_workout` the `WorkoutScreen` and `get_history` the `History`. The workout screen saves through its own app-only tools (below). Every write the model makes goes through one more tool, `execute`, which runs a short script the model writes against the `coach.*` API. A `CoachError` from a read tool comes back as `{ content: [text(error.message)], isError: true }`. Input schemas are the zod schemas in `contract.ts` (section 9); each top-level field gets `.describe(tool.inputs[field])` from `@day24/instructions`. Annotations:
 
 | Name | readOnlyHint | destructiveHint | idempotentHint | openWorldHint |
 | --- | --- | --- | --- | --- |
@@ -361,6 +361,7 @@ Six read-only tools return compact readable text with ids for the chat. All but 
 | `search_exercises` | Find exercises | Searches the exercise library and their own exercises by words and filters, flagging anything an injury rules out. | `exerciseQuery` | read |
 | `get_exercise` | Get an exercise | One exercise in full: how to do it, cues, substitutes and any injury warnings. | `getExerciseInput` | read |
 | `get_week` | Show a week | Shows this week's plan, or another week's, with every workout and what was logged. | `getWeekInput` | read |
+| `show_workout` | Show the workout screen | Shows today's workout, or another day's, as a screen they tap through: the week, every block and set, ticking sets off, finishing or skipping. | `showWorkoutInput` | read |
 | `get_history` | Show history | Past performance for one exercise, or logged workouts over a date range. | `historyQuery` | read |
 | `execute` | Save to the coach | Runs a short JavaScript function against the coach.* API: every save and change goes through here. Chain several steps in one call, like searching exercises, planning the week and reading back the ids. | `{ code }` | script |
 
@@ -373,7 +374,27 @@ What each read tool returns (renderers in brackets) and its errors:
 | `search_exercises` | `renderExerciseHits`: `- <slug> · <name> · <modality>, <pattern> · <equipment>` per hit, warnings indented under it, `(custom)` on their own. `No exercises match. Try fewer words or filters.` | `invalid_input` when no query and no filter |
 | `get_exercise` | `renderExercise`: name, slug, source, modality, pattern, muscles, equipment, load kind, metrics, difficulty, overview, numbered steps, cues, substitutes (slug and name), trains, then `renderWarnings` | `exercise_not_found` |
 | `get_week` | `renderWeek`, or `No plan for the week of Mon 7 Dec yet.` | none |
+| `show_workout` | `renderScreen`: `The workout screen is open on today, 2026-12-03:` then `renderWorkout` for each workout that day, or a line saying nothing is planned that day or week. `structuredContent` is the `WorkoutScreen` | none |
 | `get_history` | `renderHistory` | `exercise_not_found` |
+
+### The workout screen
+
+`show_workout` carries `_meta: { ui: { resourceUri: "ui://coach/workout.html" }, "ui/resourceUri": "ui://coach/workout.html" }`, the MCP Apps link to its screen. The server lists that resource, and `resources/read` returns one self-contained HTML document as `text/html;profile=mcp-app` with `_meta.ui.prefersBorder: true`. Its script is the `App` from `@modelcontextprotocol/ext-apps`, bundled inline by `scripts/build-screen.mjs`, so it loads nothing from the network and needs no CSP domains.
+
+`WorkoutScreen` is `{ today, date, week_start, week: WeekView | null, injuries: [{ id, title, status, areas, side }], warnings: InjuryWarning[] }`: the day picked, its whole week, active and recovering injuries, and the warnings they raise against that week's planned items. `UserCoach.getWorkoutScreen(date?)` builds it, today by default.
+
+The screen saves through six tools with `_meta.ui.visibility: ["app"]`, which hosts keep out of the model's tool list. Their annotations are `{ readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false }`, and each returns `renderScreen` and the `WorkoutScreen` for the day the workout is on afterwards, or the `CoachError` as `isError`:
+
+| Tool | Input | Does |
+| --- | --- | --- |
+| `screen_log_set` | `screenSetInput`: `item_id` and the set fields | `logSet` |
+| `screen_undo_set` | `undoSetInput`: `set_id` | `deleteSet`: removes the set and renumbers that exercise's later sets. A planned workout left with no sets, effort, minutes, pain or feedback goes back to `planned` with nothing logged; otherwise it is marked logged again for reflection. `set_not_found` |
+| `screen_finish_workout` | `finishWorkoutInput`: `workout_id`, `rpe`, `minutes`, `pain`, `feedback`, `as_planned` | `logWorkout` with status `done` |
+| `screen_skip_workout` | `skipWorkoutInput`: `workout_id`, `reason` | A done workout is `workout_done`. One dated after today is skipped in place with `updateWorkout`, since logging would move it to today. Otherwise `logWorkout` skipped with the reason as feedback |
+| `screen_restore_workout` | `restoreWorkoutInput`: `workout_id` | `updateWorkout` back to `planned` |
+| `screen_move_workout` | `moveWorkoutInput`: `workout_id`, `date` | `updateWorkout` to another day in its week |
+
+The page shows the week as seven days with a dot per workout, then the chosen day's workouts. Items sharing a `block` form one stage, labelled `A1`, `A2`. Each set is a plate: filled when logged, tapped twice to undo. A stepper row logs the next set from the last logged values or the prescription, and a rest countdown follows a set whose item has `rest_s`. After each change it calls `ui/update-model-context` with the day's sets, and finishing or skipping sends `ui/message` so the coach replies. It re-reads the day with `show_workout` once when it opens, so an old message shows what's saved now.
 
 ### execute
 
@@ -601,7 +622,7 @@ export interface NoteVersion { id: number; path: string; operation: "created" | 
 
 export type CoachErrorCode =
   | "invalid_input" | "nothing_to_change" | "program_required" | "week_out_of_range" | "date_outside_week" | "date_in_future"
-  | "unknown_exercises" | "exercise_not_found" | "injury_not_found" | "workout_not_found" | "item_not_found"
+  | "unknown_exercises" | "exercise_not_found" | "injury_not_found" | "workout_not_found" | "item_not_found" | "set_not_found"
   | "note_not_found" | "version_not_found" | "exercise_exists" | "workout_done";
 export interface CoachError { error: CoachErrorCode; message: string; slugs?: string[] }
 export const COACH_ERROR_STATUS: Record<CoachErrorCode, number>; // *_not_found 404, exercise_exists and workout_done 409, the rest 400
@@ -780,7 +801,8 @@ Each calls `this.init()` first, wraps writes in `transactionSync`, and returns p
 | `logInjury(input)`: `{ injury, warnings }` | `logInjury`, then `warningsFor(plannedExercises(sql, thisWeek), [injury])` |
 | `updateInjury(input)`, `listInjuries(statuses?)` | `memory/injuries` |
 | `planWeek(input)`, `getWeek(weekStart?)`, `getWorkout(id)`, `updateWorkout(input)`, `getHistory(query)` | `training` (getWeek defaults to this week, returns `{ week_start, today, week }`; getWorkout returns `workout_not_found` rather than null) |
-| `logWorkout(input)`, `logSet(input)` | `training`, then `await this.setNextAlarm()` |
+| `logWorkout(input)`, `logSet(input)`, `deleteSet(setId)` | `training`, then `await this.setNextAlarm()` |
+| `getWorkoutScreen(date?)`: `WorkoutScreen` | `getWeek`, then `warningsFor(plannedExercises(sql, weekStart), injuries)` |
 | `listNotes(kinds?)`, `getNote(path)`, `listVersions(path)`, `restoreVersion(id)` | `memory/vault` |
 | `wipe()` | `ctx.storage.deleteAll()`, `ready = false` |
 

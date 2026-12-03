@@ -5,6 +5,8 @@
   "compatibility_date": "2026-11-04",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "main": "src/index.ts",
+  // Inlines screen/ into src/mcp/screen-html.generated.ts, the workout screen MCP App, before dev and deploy.
+  "build": { "command": "node scripts/build-screen.mjs", "watch_dir": "screen" },
   "vars": {
     "WORKOS_CLIENT_ID": "client_01M6E5ZDQ9XBYYE28XYN7H3XTJ",
     // The URL MCP clients connect to. Every OAuth token is bound to it, and its host serves sign-in and discovery.

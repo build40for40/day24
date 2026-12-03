@@ -569,6 +569,30 @@ export function logSet(sql: SqlStorage, input: LogSetInput, now: Date): LogSetRe
   return { set: workout.sets.find((set) => set.id === setId)!, workout, planned_sets: item?.sets ?? null };
 }
 
+/**
+ * Removes one logged set and renumbers the later sets of that exercise.
+ * A planned workout left with nothing logged goes back to planned, so a mistaken tap doesn't count as a session.
+ */
+export function deleteSet(sql: SqlStorage, setId: string, now: Date): WorkoutView | CoachError {
+  const set = setRows(sql, "id = ?", setId)[0];
+  if (!set) return coachError("set_not_found", `There's no set ${setId}.`);
+  sql.exec("DELETE FROM set_logs WHERE id = ?", setId);
+  sql.exec("UPDATE set_logs SET set_number = set_number - 1 WHERE workout_id = ? AND exercise_slug = ? AND set_number > ?", set.workout_id, set.exercise_slug, set.set_number);
+  const row = workoutRow(sql, set.workout_id)!;
+  const empty = setRows(sql, "workout_id = ?", row.id).length === 0;
+  const nothingElse = row.rpe === null && row.minutes === null && row.pain === null && row.feedback === "";
+  if (empty && nothingElse && row.planned === 1 && row.status === "done") {
+    sql.exec(
+      "UPDATE workouts SET status = 'planned', logged_at = NULL, reflect_after = NULL, reflected_at = NULL, reflection_error = NULL, reflection_attempts = 0, updated_at = ? WHERE id = ?",
+      now.toISOString(),
+      row.id,
+    );
+  } else {
+    markLogged(sql, row.id, now);
+  }
+  return getWorkout(sql, row.id)!;
+}
+
 function bestSet(sets: (SetLog & { date: string })[]): (SetLog & { date: string }) | null {
   const loaded = sets.some((set) => set.load_kg !== null);
   const score = (set: SetLog) => (loaded ? [set.load_kg ?? -1, set.reps ?? -1] : [set.reps ?? -1, set.duration_s ?? -1, set.distance_m ?? -1]);

@@ -21,6 +21,7 @@ import { coachError, exerciseQuery, getExerciseInput, getWeekInput, historyQuery
 import { renderRecall } from "../memory/recall";
 import { renderHistory, renderWeek } from "../training";
 import { API_TYPES, describedInputs, executeInput, hasFilter, runScript, type Coach, type ScriptRun } from "./api";
+import { registerScreen } from "./screen";
 
 const SERVER_NAME = "day24-coach";
 
@@ -47,10 +48,16 @@ interface Reply {
 
 const reply = (text: string, data?: object): Reply => ({ text, data: data as Record<string, unknown> | undefined });
 
-function register<S extends z.ZodObject>(server: McpServer, tool: CoachTool, schema: S, run: (coach: Coach, input: z.infer<S>) => Promise<Reply | CoachError>): void {
+function register<S extends z.ZodObject>(
+  server: McpServer,
+  tool: CoachTool,
+  schema: S,
+  run: (coach: Coach, input: z.infer<S>) => Promise<Reply | CoachError>,
+  _meta?: Record<string, unknown>,
+): void {
   server.registerTool(
     tool.name,
-    { title: tool.title, description: tool.description, annotations: tool.annotations, inputSchema: describedInputs(schema, tool) as z.ZodObject },
+    { title: tool.title, description: tool.description, annotations: tool.annotations, inputSchema: describedInputs(schema, tool) as z.ZodObject, ...(_meta ? { _meta } : {}) },
     async (input) => {
       const started = Date.now();
       try {
@@ -106,7 +113,7 @@ function registerExecute(server: McpServer): void {
 
 /** A new server per request: clients share one MCP session across chats and send no conversation id, so nothing is kept between calls. */
 export function createCoachServer(): McpServer {
-  const server = new McpServer({ name: SERVER_NAME, version: "0.1.0" }, { instructions: SERVER_INSTRUCTIONS, capabilities: { tools: {} } });
+  const server = new McpServer({ name: SERVER_NAME, version: "0.1.0" }, { instructions: SERVER_INSTRUCTIONS, capabilities: { tools: {}, resources: {} } });
 
   register(server, OPEN_COACH_TOOL, z.object({}), async (coach) => reply(openCoachText(await coach.getBrief())));
 
@@ -130,6 +137,8 @@ export function createCoachServer(): McpServer {
     const found = await coach.getWeek(week_start);
     return reply(renderWeek(found.week, found.week_start), found);
   });
+
+  registerScreen(server, (tool, schema, run, meta) => register(server, tool, schema, (coach, input) => run(coach, input).then((result) => (isCoachError(result) ? result : reply(result.text, result.data))), meta));
 
   register(server, GET_HISTORY_TOOL, historyQuery, async (coach, query) => {
     const history = await coach.getHistory(query);

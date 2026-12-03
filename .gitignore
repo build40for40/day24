@@ -18,3 +18,6 @@ dist/
 
 # macOS
 .DS_Store
+
+# generated
+*.generated.ts

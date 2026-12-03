@@ -6,10 +6,11 @@
   "type": "module",
   "scripts": {
     "dev": "pnpm wrangler dev",
-    "test": "vitest run",
-    "typecheck": "tsc --noEmit",
+    "test": "node scripts/build-screen.mjs && vitest run",
+    "typecheck": "node scripts/build-screen.mjs && tsc --noEmit && tsc --noEmit -p screen",
     "types": "wrangler types --env-interface Env --strict-vars false",
-    "wrangler": "env -u CLOUDFLARE_API_KEY -u CLOUDFLARE_EMAIL wrangler --profile 40for40"
+    "wrangler": "env -u CLOUDFLARE_API_KEY -u CLOUDFLARE_EMAIL wrangler --profile 40for40",
+    "screen": "node scripts/build-screen.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.4.0",
@@ -17,6 +18,7 @@
     "@cloudflare/codemode": "0.5.6",
     "@cloudflare/workers-oauth-provider": "1.2.4",
     "@day24/instructions": "workspace:*",
+    "@modelcontextprotocol/ext-apps": "2.1.0",
     "@modelcontextprotocol/server": "2.4.0",
     "agents": "0.33.0",
     "jose": "^6.2.15",
@@ -24,6 +26,8 @@
   },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "^1.6.0",
+    "@modelcontextprotocol/client": "2.4.0",
+    "esbuild": "0.28.2",
     "typescript": "^7.0.2",
     "vitest": "^5.1.0",
     "wrangler": "^4.158.0"
