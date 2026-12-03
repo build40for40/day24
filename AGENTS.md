@@ -47,9 +47,18 @@ From the Superthread pages "Day 24 - ideation" and "Day 24 - brief & plan".
 - **One week at a time:** the user sees the current week only, never next month.
 - **Decided:** build the specialised version first (a workout database with MCP tooling), and research a generalised, self-modifying memory system alongside it.
 - **Not today:** video form feedback, the live conversational coach, a fine-tuned local model. Adjusting per set during a workout is a stretch goal.
-- **Open:** how much nutrition makes it in, and whether the generalised memory replaces the specialised one.
+- **Open:** whether the generalised memory replaces the specialised one. (Nutrition is now a stretch goal, see Decided.)
 - **Demo:** run a real workout with the equipment on site, working around the injury, and film it.
 
 ## Decided
 
-Don't record architecture, design or tech choices here until the team has made them.
+Don't record architecture, design or tech choices here until the team has made them. Decided on 3 December 2026:
+
+- **Name:** Encore. Private use only, not a commercial app.
+- **Text only:** no voice models for now.
+- **Coaches are real, named people**, each with a short tagline, for example David Goggins ("Toughest man on the planet") and Alex Ferguson (a demanding disciplinarian with deep paternal warmth). The set should cover a breadth of personalities and coaching styles, and the user picks one in onboarding.
+- **Fifth coach:** a neutral one that changes with the user over time.
+- **Nutrition:** a stretch goal, not part of the MVP.
+- **Opening music:** a stretch goal. Ignore it for now. Notes on what the hosts allow are in `docs/harness-and-personality.md`, section 12.
+
+The reasoning and the proposed design are in `docs/harness-and-personality.md`. Anything in it not listed here is still a proposal.
