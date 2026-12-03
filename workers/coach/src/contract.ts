@@ -398,6 +398,8 @@ export interface WeekView {
   workouts: WorkoutView[];
 }
 /** What the workout screen draws: one week, the day picked in it, and what active injuries flag in its plan. */
+/** 2 for a primary muscle of the session, 1 for a secondary one. */
+export type MuscleTargets = Partial<Record<Muscle, 1 | 2>>;
 export interface WorkoutScreen {
   today: string;
   date: string;
@@ -405,6 +407,8 @@ export interface WorkoutScreen {
   week: WeekView | null;
   injuries: Pick<Injury, "id" | "title" | "status" | "areas" | "side">[];
   warnings: InjuryWarning[];
+  /** The muscles each workout of the week works, by workout id. */
+  targets: Record<string, MuscleTargets>;
 }
 export interface PlannedExercise {
   exercise: Exercise;

@@ -1,6 +1,6 @@
 import { App, applyDocumentTheme, applyHostFonts, applyHostStyleVariables, type McpUiHostContext } from "@modelcontextprotocol/ext-apps";
 import { TOOL_NAMES } from "@day24/instructions";
-import type { ExerciseView, SetLog, WorkoutItem, WorkoutScreen, WorkoutView } from "../src/contract";
+import type { ExerciseView, MuscleTargets, SetLog, WorkoutItem, WorkoutScreen, WorkoutView } from "../src/contract";
 
 type Metric = "reps" | "load_kg" | "duration_s" | "distance_m";
 interface CallResult {
@@ -216,6 +216,61 @@ function renderStages(w: WorkoutView): string {
     .join("");
 }
 
+
+type Region = { muscles: string[]; shape: string; mirror?: boolean };
+/** A stylised body, drawn for the right side and mirrored. Regions name the muscles they light up. */
+const FRONT: Region[] = [
+  { muscles: ["neck"], shape: `<rect x="54" y="32" width="12" height="11" rx="4"/>`, mirror: false },
+  { muscles: ["front_delts", "side_delts", "rotator_cuff"], shape: `<ellipse cx="80" cy="53" rx="10" ry="9"/>` },
+  { muscles: ["chest"], shape: `<path d="M61 50 H77 Q80 62 76 76 H61 Z"/>` },
+  { muscles: ["serratus"], shape: `<rect x="74" y="78" width="6" height="18" rx="3"/>` },
+  { muscles: ["abs"], shape: `<rect x="61" y="78" width="11" height="40" rx="3"/>` },
+  { muscles: ["obliques"], shape: `<path d="M73 80 H79 L77 116 H73 Z"/>` },
+  { muscles: ["biceps"], shape: `<ellipse cx="89" cy="77" rx="6" ry="14"/>` },
+  { muscles: ["forearms"], shape: `<ellipse cx="94" cy="108" rx="5" ry="15"/>` },
+  { muscles: ["hip_flexors"], shape: `<ellipse cx="68" cy="125" rx="7" ry="7"/>` },
+  { muscles: ["adductors"], shape: `<ellipse cx="64" cy="158" rx="5" ry="18"/>` },
+  { muscles: ["quads"], shape: `<ellipse cx="75" cy="160" rx="10" ry="28"/>` },
+  { muscles: ["tibialis"], shape: `<ellipse cx="72" cy="219" rx="5" ry="18"/>` },
+];
+const BACK: Region[] = [
+  { muscles: ["neck"], shape: `<rect x="54" y="32" width="12" height="11" rx="4"/>`, mirror: false },
+  { muscles: ["upper_traps"], shape: `<path d="M61 42 H72 L80 52 H61 Z"/>` },
+  { muscles: ["rear_delts", "rotator_cuff"], shape: `<ellipse cx="82" cy="55" rx="9" ry="8"/>` },
+  { muscles: ["mid_traps", "rhomboids"], shape: `<rect x="61" y="54" width="11" height="28" rx="3"/>` },
+  { muscles: ["lats"], shape: `<path d="M73 62 H80 L77 98 H73 Z"/>` },
+  { muscles: ["triceps"], shape: `<ellipse cx="89" cy="77" rx="6" ry="14"/>` },
+  { muscles: ["forearms"], shape: `<ellipse cx="94" cy="108" rx="5" ry="15"/>` },
+  { muscles: ["spinal_erectors"], shape: `<rect x="61" y="84" width="10" height="34" rx="3"/>` },
+  { muscles: ["glute_med"], shape: `<ellipse cx="80" cy="124" rx="5" ry="6"/>` },
+  { muscles: ["glutes"], shape: `<ellipse cx="70" cy="136" rx="10" ry="12"/>` },
+  { muscles: ["hamstrings"], shape: `<ellipse cx="74" cy="170" rx="10" ry="26"/>` },
+  { muscles: ["calves"], shape: `<ellipse cx="73" cy="220" rx="7" ry="20"/>` },
+];
+const levelOf = (targets: MuscleTargets, muscles: string[]) => Math.max(0, ...muscles.map((m) => targets[m as keyof MuscleTargets] ?? 0));
+
+const HALF = `<path class="sil" d="M60 33 H66 L74 41 L90 46 Q100 52 99 70 L100 112 L93 126 L88 112 L84 92 L81 100 L81 128 Q88 152 83 178 L81 238 L75 252 L63 250 L62 226 L61 160 L60 140 Z"/>`;
+const SILHOUETTE = `${HALF}<g transform="translate(120 0) scale(-1 1)">${HALF}</g>`;
+
+function figure(label: string, regions: Region[], targets: MuscleTargets): string {
+  const paint = (r: Region) => `<g class="m l${levelOf(targets, r.muscles)}">${r.shape}</g>`;
+  const mirror = (r: Region) => (r.mirror === false ? paint(r) : `${paint(r)}<g transform="translate(120 0) scale(-1 1)">${paint(r)}</g>`);
+  return `<figure><svg viewBox="0 0 120 262" role="img" aria-label="${label}"><circle class="head" cx="60" cy="20" r="13"/>${SILHOUETTE}${regions.map(mirror).join("")}</svg><figcaption>${label}</figcaption></figure>`;
+}
+
+const prettyMuscle = (m: string) => m.replaceAll("_", " ").replace(/^./, (c) => c.toUpperCase());
+
+/** Which muscles today's session works, as a body to look at and a short list to read. */
+function renderTargets(targets: MuscleTargets | undefined): string {
+  const entries = Object.entries(targets ?? {}) as [string, 1 | 2][];
+  if (!entries.length) return "";
+  const primary = entries.filter(([, v]) => v === 2).map(([m]) => m);
+  const secondary = entries.filter(([, v]) => v === 1).map(([m]) => m);
+  const chips = [...primary.map((m) => `<li class="chip hot">${h(prettyMuscle(m))}</li>`), ...secondary.map((m) => `<li class="chip">${h(prettyMuscle(m))}</li>`)].join("");
+  return `<section class="targets" aria-label="Muscles targeted"><p class="tlabel">Today you're working</p>
+    <div class="bodies">${figure("Front", FRONT, targets!)}${figure("Back", BACK, targets!)}</div><ul class="chips">${chips}</ul></section>`;
+}
+
 function renderWorkout(w: WorkoutView): string {
   const status = finished(w) ? "Done" : w.status === "done" ? "In progress" : w.status === "skipped" ? "Skipped" : null;
   const meta = [w.kind, w.est_minutes !== null && `about ${w.est_minutes} min`].filter(Boolean).join(" · ");
@@ -226,7 +281,7 @@ function renderWorkout(w: WorkoutView): string {
   const rest = w.kind === "rest" ? `<p class="note">Rest day. Recovery is training too.</p>` : "";
   return `<article class="workout">
     <header class="whead"><h2>${h(w.title)}</h2>${status ? `<span class="status${finished(w) ? " done" : ""}">${status}</span>` : ""}<p class="meta">${h(meta)}</p></header>
-    ${w.notes ? `<p class="brief">${h(w.notes)}</p>` : ""}${rest}${renderStages(w)}${extra}${wrap}</article>`;
+    ${w.notes ? `<p class="brief">${h(w.notes)}</p>` : ""}${rest}${renderTargets(state.screen?.targets?.[w.id])}${renderStages(w)}${extra}${wrap}</article>`;
 }
 
 function renderWeekStrip(screen: WorkoutScreen): string {
