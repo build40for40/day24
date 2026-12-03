@@ -6,8 +6,8 @@ One file per coach. The server inserts the chosen card as `{coach_card}` in the 
 | --- | --- | --- | --- |
 | `goggins.md` | David Goggins | Toughest man on the planet | Decided |
 | `ferguson.md` | Alex Ferguson | A demanding disciplinarian with deep paternal warmth | Decided |
-| `jackson.md` | Phil Jackson | The Zen master | Proposed |
-| `kobe.md` | Kobe Bryant | Mamba mentality: obsess over what nobody sees | Proposed |
-| `neutral.md` | Encore40 | Starts plain, learns what works on you | Decided (idea) |
+| `jackson.md` | Phil Jackson | The Zen master | Decided |
+| `wenger.md` | Arsene Wenger | The Professor: train smart, recover properly, measure what changes | Decided |
+| `neutral.md` | Encore40 | Starts plain, learns what works on you | Decided |
 
 Every card has the same parts: tagline, thesis (the coach's view on getting someone to their objective, which opens every reveal), voice, four situations, six sample lines, and what the coach never does. The safety rules in the guide apply to all of them and are not repeated here.
