@@ -397,12 +397,41 @@ export interface WeekView {
   focus: string;
   workouts: WorkoutView[];
 }
-/** What the workout screen draws: one week, the day picked in it, and what active injuries flag in its plan. */
+/** The next set of one planned exercise, adjusted to what was logged, with the reason when it moved. */
+export interface SetTarget {
+  item_id: string;
+  done: number;
+  sets: number | null;
+  set_number: number;
+  reps_min: number | null;
+  reps_max: number | null;
+  per_side: boolean;
+  load_kg: number | null;
+  duration_s: number | null;
+  distance_m: number | null;
+  rest_s: number | null;
+  why: string | null;
+}
+export interface ExerciseGuide {
+  slug: string;
+  overview: string;
+  cues: string[];
+}
+/** The workout to do next, or the one under way: logged sets but no wrap-up yet. */
+export interface NextWorkout {
+  workout: WorkoutView;
+  in_progress: boolean;
+  targets: SetTarget[];
+  guides: ExerciseGuide[];
+  warnings: InjuryWarning[];
+}
+/** What the workout screen draws: the next workout, the week around the day asked for, and what active injuries flag in its plan. */
 export interface WorkoutScreen {
   today: string;
   date: string;
   week_start: string;
   week: WeekView | null;
+  next: NextWorkout | null;
   injuries: Pick<Injury, "id" | "title" | "status" | "areas" | "side">[];
   warnings: InjuryWarning[];
 }

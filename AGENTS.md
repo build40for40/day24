@@ -95,5 +95,5 @@ Details and reasons are in `docs/plan.md`.
 - **Injury safety:** each injury lists patterns and exercises to avoid, and planning and exercise search return warnings against active injuries.
 - **Instructions:** one `instructions/` package holds every tool name, description and the guide, and the Claude skill is generated from it.
 - **Writes:** seven read-only tools, and one `execute` tool that runs a model-written script against a typed `coach.*` API in a Dynamic Worker (the `LOADER` binding) with no network. It replaced the nine write tools.
-- **Workout screen:** `show_workout` draws the week and the day's session as an MCP App in Claude and ChatGPT. Its taps go through `screen_*` tools only the screen can call, so the model's tool list stays as it was.
+- **Workout screen:** `show_workout` draws the next workout as an MCP App in Claude and ChatGPT, then one exercise at a time with targets that adapt to what's logged in the chat. End workout goes through a `screen_*` tool only the screen can call, so the model's tool list stays as it was.
 - **Not in this build:** nutrition, the voice client, video form feedback, importing a large open exercise dataset.
