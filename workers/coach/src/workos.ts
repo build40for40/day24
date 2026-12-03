@@ -1,4 +1,4 @@
-import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from "jose";
+import { createRemoteJWKSet, decodeJwt, jwtVerify, type JWTVerifyGetKey } from "jose";
 
 const API = "https://api.workos.com";
 const USER_ID = /^user_[A-Za-z0-9]+$/;
@@ -8,6 +8,13 @@ export const workosIssuer = (clientId: string) => `${API}/user_management/${clie
 export const workosJwksUrl = (clientId: string) => `${API}/sso/jwks/${clientId}`;
 export const workosUserUrl = (userId: string) => `${API}/user_management/users/${encodeURIComponent(userId)}`;
 export const workosAuthenticateUrl = `${API}/user_management/authenticate`;
+
+/** Ends the person's AuthKit session, then sends them to `returnTo`, which must be one of the app's logout URIs in WorkOS. */
+export function workosLogoutUrl(sessionId: string, returnTo: string): string {
+  const url = new URL(`${API}/user_management/sessions/logout`);
+  url.search = new URLSearchParams({ session_id: sessionId, return_to: returnTo }).toString();
+  return url.href;
+}
 
 /** Where to send someone to sign in with AuthKit. WorkOS sends them back to `redirectUri` with a `code` and this `state`. */
 export function workosAuthorizeUrl(clientId: string, redirectUri: string, state: string): string {
@@ -49,8 +56,14 @@ export async function deleteWorkosUser(userId: string, apiKey: string): Promise<
   return response.ok || response.status === 404;
 }
 
-/** Trades the code WorkOS sent back after sign-in for the user's id, or null when WorkOS refuses it. */
-export async function exchangeWorkosCode(code: string, clientId: string, apiKey: string): Promise<string | null> {
+export interface WorkosSignIn {
+  userId: string;
+  email?: string;
+  sessionId: string;
+}
+
+/** Trades the code WorkOS sent back after sign-in for who signed in and their AuthKit session, or null when WorkOS refuses it. */
+export async function exchangeWorkosCode(code: string, clientId: string, apiKey: string): Promise<WorkosSignIn | null> {
   const response = await fetch(workosAuthenticateUrl, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -58,7 +71,20 @@ export async function exchangeWorkosCode(code: string, clientId: string, apiKey:
     signal: AbortSignal.timeout(10_000),
   });
   if (!response.ok) return null;
-  const body = (await response.json()) as { user?: { id?: unknown } };
+  const body = (await response.json()) as { user?: { id?: unknown; email?: unknown }; access_token?: unknown };
   const id = body.user?.id;
-  return typeof id === "string" && USER_ID.test(id) ? id : null;
+  const sessionId = sessionOf(body.access_token);
+  if (typeof id !== "string" || !USER_ID.test(id) || !sessionId) return null;
+  const email = body.user?.email;
+  return { userId: id, sessionId, ...(typeof email === "string" && email ? { email } : {}) };
+}
+
+function sessionOf(accessToken: unknown): string | null {
+  if (typeof accessToken !== "string") return null;
+  try {
+    const { sid } = decodeJwt(accessToken);
+    return typeof sid === "string" && sid ? sid : null;
+  } catch {
+    return null;
+  }
 }

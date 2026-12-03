@@ -15,7 +15,7 @@ web or phone ─ WorkOS access token ─▶ build40for40.com/day24/api/* ──�
 UserCoach alarm ─▶ Opus reflection after a logged workout ─▶ USER.md, MEMORY.md, session notes
 ```
 
-- **Sign-in:** the shared WorkOS AuthKit app. The Worker is its own OAuth server for MCP clients, and the token carries the WorkOS user id.
+- **Sign-in:** the shared WorkOS AuthKit app. The Worker is its own OAuth server for MCP clients, and the token carries the WorkOS user id. AuthKit remembers whoever signed in last, so after WorkOS a page shows the account, with a button that signs out of AuthKit (back to `/switch-account`, a logout URI in WorkOS) and starts the sign-in again.
 - **Storage:** one `UserCoach` Durable Object per person, named by WorkOS user id, so nothing is shared between people and deleting an account is one wipe.
 - **Exercise catalogue:** read-only JSON bundled in the Worker, plus each person's own exercises.
 - **Reflection:** optional. With no `ANTHROPIC_API_KEY` every tool still works.
