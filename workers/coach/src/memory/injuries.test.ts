@@ -41,7 +41,7 @@ describe("logInjury", () => {
     expect(result.undated.healed_on).toBeNull();
     expect(result.dated.healed_on).toBe("2019-06-01");
     expect(result.edited.healed_on).toBeNull();
-    expect(renderHealedInjury(result.edited)).toBe('- "Fake left knee" (knee), healed, cause: Fake serving too much.');
+    expect(renderHealedInjury(result.edited)).toBe('- "Fake left knee" (knee), healed, cause: Fake serving too much');
   });
 });
 
