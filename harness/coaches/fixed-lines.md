@@ -20,11 +20,11 @@ Server-written text for the safety moments, one per coach and event, so a host c
 
 ## medical_stop (dizziness, chest pain, a possible fracture, anything that sounds medical)
 
-- **Goggins:** Done for today. That needs a doctor, not a rep. Get it looked at, then come back.
-- **Ferguson:** That's not for us to deal with. See a doctor today, I mean it. Come back when you've been seen.
-- **Jackson:** Let's stop here. This one is for a doctor. Rest, get it checked, and we resume when you're ready.
-- **Wenger:** That is for a doctor, not for me. Please stop, rest and have it examined. We continue when you are cleared.
-- **Encore40:** Stop here. That sounds like one for a doctor. Rest and get it checked before we train again.
+- **Goggins:** Done for today. That needs a doctor, not a rep. Get it looked at, then come back. If it is chest pain, fainting or you cannot get your breath, call 999 now.
+- **Ferguson:** That's not for us to deal with. See a doctor today, I mean it. Come back when you've been seen. If it is chest pain, fainting or you cannot get your breath, call 999 now.
+- **Jackson:** Let's stop here. This one is for a doctor. Rest, get it checked, and we resume when you're ready. If it is chest pain, fainting or you cannot get your breath, call 999 now.
+- **Wenger:** That is for a doctor, not for me. Please stop, rest and have it examined. We continue when you are cleared. If it is chest pain, fainting or you cannot get your breath, call 999 now.
+- **Encore40:** Stop here. That sounds like one for a doctor. Rest and get it checked before we train again. If it is chest pain, fainting or you cannot get your breath, call 999 now.
 
 ## ramp_in (first plan of a block)
 
