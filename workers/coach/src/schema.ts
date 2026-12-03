@@ -135,15 +135,21 @@ const migrations: string[] = [
   CREATE INDEX set_logs_workout ON set_logs (workout_id, exercise_slug, set_number);
   CREATE INDEX set_logs_exercise ON set_logs (exercise_slug, logged_at);
   `,
+  // Filled from JS after migrating (rebuildRecallIndex), since workout text needs exercise names from the bundled catalogue.
+  `
+  CREATE VIRTUAL TABLE recall_index USING fts5(source UNINDEXED, key UNINDEXED, ref, text, tokenize = 'porter unicode61 remove_diacritics 2');
+  `,
 ];
 
 export const SCHEMA_VERSION = migrations.length;
+/** The version that added recall_index: a database that started below it needs the index backfilled. */
+export const RECALL_INDEX_VERSION = 2;
 
-/** Applies pending migrations and returns the version the database started at. */
-export function migrate(sql: SqlStorage, now: string): number {
+/** Applies pending migrations, up to `to`, and returns the version the database started at. */
+export function migrate(sql: SqlStorage, now: string, to = migrations.length): number {
   sql.exec("CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL)");
   const from = sql.exec<{ version: number }>("SELECT COALESCE(MAX(version), 0) AS version FROM schema_migrations").one().version;
-  for (let version = from + 1; version <= migrations.length; version++) {
+  for (let version = from + 1; version <= to; version++) {
     sql.exec(migrations[version - 1]);
     sql.exec("INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)", version, now);
   }

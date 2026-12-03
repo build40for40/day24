@@ -68,8 +68,11 @@ The REST API under `build40for40.com/day24/api` serves the same data to a web or
 | `programs`, `weeks`, `workouts`, `workout_items` | The plan, one week at a time | `coach.planWeek`, `coach.updateWorkout` |
 | `set_logs` | Sets, load, effort and pain | `coach.logWorkout`, `coach.logSet` |
 | `file_versions` | Every change to a note | Code |
+| `recall_index` | FTS5 copy of notes, injuries, programs, week focus and workouts with notes | Code, in the same transaction as each write |
 
 Memory is only ever written through `coach.*` methods with narrow fields, never free-form.
+
+`recall` runs a strategy from `src/memory/recall.ts`: `fts` (FTS5 with stemming and BM25, the default) or `words` (plain word matching, no index). The person's `recall_strategy` setting wins, then the `RECALL_STRATEGY` var in `wrangler.jsonc`, then `fts`. An unknown name falls back, so a typo never breaks recall.
 
 ## Develop
 

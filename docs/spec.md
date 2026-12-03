@@ -11,7 +11,7 @@ web or phone ─ WorkOS access token ─▶ build40for40.com/day24/api/* ─▶ 
                                    UserCoach (coach.ts): thin RPC methods, one SQLite per person
                                      ├─ catalog/   bundled exercises + custom_exercises, search, injury conflicts
                                      ├─ training.ts programs, weeks, workouts, items, set logs, history
-                                     ├─ memory/    USER.md, MEMORY.md, sessions/, injuries, recall, the brief
+                                     ├─ memory/    USER.md, MEMORY.md, sessions/, injuries, recall and its index, the brief
                                      └─ alarm() ─▶ reflection.ts (Opus) ─▶ vault, then consolidation.ts
 ```
 
@@ -22,7 +22,7 @@ web or phone ─ WorkOS access token ─▶ build40for40.com/day24/api/* ─▶ 
 | Durable Object | class `UserCoach`, binding `USER_COACH`, migration tag `v1` with `new_sqlite_classes: ["UserCoach"]`, named by WorkOS user id (`sub`) |
 | KV | binding `OAUTH_KV`, id `4f067dcb027a4362b467508a72ae01f9` (OAuth clients, grants, tokens) |
 | Worker loader | binding `LOADER` (`worker_loaders`), the Dynamic Workers that run `execute` scripts |
-| Vars | `WORKOS_CLIENT_ID=client_01M6E5ZDQ9XBYYE28XYN7H3XTJ`, `MCP_RESOURCE=https://day24.build40for40.com/mcp`, `REFLECTION_MODEL=claude-opus-5-5` |
+| Vars | `WORKOS_CLIENT_ID=client_01M6E5ZDQ9XBYYE28XYN7H3XTJ`, `MCP_RESOURCE=https://day24.build40for40.com/mcp`, `REFLECTION_MODEL=claude-opus-5-5`, `RECALL_STRATEGY=fts` |
 | Secrets | `ANTHROPIC_API_KEY`, `WORKOS_API_KEY`. Neither is required to start: typed in `src/env.d.ts` as in Dumpling |
 | `account_id`, compatibility | `9b4d3e616e55585a0ae844f424717b43`, `2026-11-04`, flags `nodejs_compat`, `global_fetch_strictly_public` |
 | Routes | `build40for40.com/day24/api` and `build40for40.com/day24/api/*` (zone routes, more specific than the landing Worker's `build40for40.com/day24/*`), plus `day24.build40for40.com` as a custom domain |
@@ -38,9 +38,9 @@ Request handling, as Dumpling's `index.ts`:
 
 Logs are JSON lines with ids, counts and timings only, never what anyone said or what's in memory: `coach_tool` `{tool, ms, calls?, error?}`, `mcp_sign_in` `{client_id}`, `coach_reflection`, `coach_reflection_failed`, `coach_reflection_skipped`, `coach_consolidation`, `coach_consolidation_failed`.
 
-## 2. SQLite schema (migration 1)
+## 2. SQLite schema
 
-`schema.ts` keeps Dumpling's `migrate(sql, now): number` (append-only list, `schema_migrations` created outside the list). `init()` runs it in `transactionSync` and, when it started at version 0, seeds `USER.md` with frontmatter `{}` and an empty body, actor `seed`. No demo data.
+`schema.ts` keeps Dumpling's `migrate(sql, now, to?): number` (append-only list, `schema_migrations` created outside the list, `to` only for tests). `init()` runs it in `transactionSync` and, when it started at version 0, seeds `USER.md` with frontmatter `{}` and an empty body, actor `seed`. When it started at 1, the same transaction backfills the recall index (`rebuildRecallIndex`). No demo data.
 
 Conventions: ids are `<prefix>_<10 chars of [a-z0-9]>` from `newId()` in `ids.ts` (`pg` program, `wk` workout, `it` item, `st` set, `in` injury). Dates are `YYYY-MM-DD` in Europe/London. Timestamps are ISO UTC (`new Date().toISOString()`). Weeks start on Monday and are keyed by that date. JSON arrays are stored as TEXT. Don't rely on `ON DELETE CASCADE`: code deletes children itself.
 
@@ -65,7 +65,7 @@ CREATE TABLE file_versions (
 CREATE INDEX file_versions_path ON file_versions (path, id);
 CREATE TABLE links (src TEXT NOT NULL, dst TEXT NOT NULL, kind TEXT NOT NULL, PRIMARY KEY (src, dst, kind));
 CREATE INDEX links_dst ON links (dst);
-CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);   -- consolidated_at
+CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);   -- consolidated_at, recall_strategy
 
 CREATE TABLE injuries (
   id TEXT PRIMARY KEY,
@@ -180,6 +180,12 @@ CREATE INDEX set_logs_workout ON set_logs (workout_id, exercise_slug, set_number
 CREATE INDEX set_logs_exercise ON set_logs (exercise_slug, logged_at);
 ```
 
+Migration 2 adds the recall index, one row per searchable document, keyed by `source` and `key` (a note's path, an injury, program or workout id, a week's Monday). FTS5 adds its own shadow tables (`recall_index_config`, `_content`, `_data`, `_docsize`, `_idx`).
+
+```sql
+CREATE VIRTUAL TABLE recall_index USING fts5(source UNINDEXED, key UNINDEXED, ref, text, tokenize = 'porter unicode61 remove_diacritics 2');
+```
+
 A workout is unreflected when `reflect_after IS NOT NULL AND reflected_at IS NULL AND reflection_error IS NULL`.
 
 ## 3. Exercises and closed vocabularies
@@ -283,7 +289,14 @@ Learned lines carry their source so they can be traced and rerun idempotently:
 
 `onboarding_needed` is `profile.onboarded_at === null`. `saveProfile` sets `onboarded_at` the first time the merged profile has at least one goal, `days_per_week` and `session_minutes`.
 
-**Recall** searches, by Dumpling's plain word matching (words of 3+ letters, up to 8, score = words matched): every vault note (`path`, body), every injury (ref `injury in_x: <title>`, text = all its fields), and every workout with notes, feedback or set notes (ref `workout wk_x, <date> <title>`, text from `training.searchableWorkouts`). Returns the best 6, each cut at 1,000 characters with `[cut short]`. Nothing found: `Nothing in their memory matches that.`
+**Recall** searches one corpus of documents, `allDocuments` in `memory/documents.ts`, each built once by its own module: every vault note (ref = path, text = body), every injury (ref `injury in_x: <title>`, text = all its fields), every program (ref `program pg_x: <title>`, text = goal and dates), every week with a focus (ref `week of <Monday>`, text `Focus: ...`), and every workout with notes, feedback, set notes or item notes (ref `workout wk_x, <date> <title>`, text = title, notes, feedback, then set and item notes with exercise names). Queries are cut to words of 3+ letters or digits, up to 8.
+
+How it searches is a `RecallStrategy` (`search(sql, query, limit)`, sync or async, returning hits with a `score`, best first, named by `source` and `ref`), picked from a registry on every call: the person's `settings.recall_strategy`, else the `RECALL_STRATEGY` var, else `fts`. A name that isn't registered is skipped. `UserCoach.setRecallStrategy(name | null)` sets or clears the person's own; there's no tool or route for it.
+
+- `fts` (default): FTS5 over `recall_index` with porter stemming and accents folded. Each word is quoted and the words are ORed, so nothing typed is FTS5 syntax and one word is enough. Ranked by `bm25` with the ref weighted twice the text.
+- `words`: Dumpling's plain word matching over `allDocuments`, score = words found anywhere (substrings, no stemming). Needs no index.
+
+Every write keeps `recall_index` in step inside its own transaction, whichever strategy is active: `writeFile` and `deleteFile`, the injury upsert, and in `training.ts` every function that changes a program, week, workout, item or set reindexes that row (`reindexWorkout` and friends), deletes and re-plans included. Returns the best 6, each cut to 1,000 characters with `[cut short]` at each cut end, centred on the first match when the strategy knows where it is (`fts` does). Nothing found: `Nothing in their memory matches that.`
 
 **The brief** `open_coach` returns is `openCoachText(buildBrief(...))`: the guide, then `## Where they are now`, then these `### ` sections in this order. The whole brief is capped at 16,000 characters.
 
@@ -434,14 +447,14 @@ There's no REST route for planning a week: planning is the coach's job.
 
 ## 9. Modules and exact signatures
 
-All under `workers/coach/src`. Each `foo.ts` gets a colocated `foo.test.ts`. Dependencies point one way: `contract`, `time`, `ids` ← `catalog` ← `training`, `memory` ← `reflection`, `consolidation`, `coach` ← `mcp/server`, `index`. `training` and `memory` never import each other; `coach.ts` passes data between them.
+All under `workers/coach/src`. Each `foo.ts` gets a colocated `foo.test.ts`. Dependencies point one way: `contract`, `time`, `ids`, `settings` ← `catalog` ← `training`, `memory` ← `reflection`, `consolidation`, `coach` ← `mcp/server`, `index`. `training` and `memory` meet only at recall: `training` writes to the index through `memory/recall-fts.ts`, and `memory/documents.ts` gathers `trainingDocuments`. Otherwise `coach.ts` passes data between them.
 
 | Files | Task |
 | --- | --- |
 | `contract.ts`, `ids.ts`, `time.ts`, `schema.ts`, `http.ts`, `workos.ts`, `mcp/signin.ts`, `index.ts` (frame), `coach.ts` (class skeleton: `init`, `sql`, `wipe`, `setNextAlarm` stub, `alarm` stub), `testing.ts`, `env.d.ts`, `wrangler.jsonc`, `vitest.config.ts`, `package.json` | scaffold (2) |
 | `catalog/data.ts`, `catalog/index.ts` | catalogue (3) |
 | `training.ts` | training (4) |
-| `memory/wikilinks.ts`, `memory/vault.ts`, `memory/profile.ts`, `memory/injuries.ts`, `memory/recall.ts`, `memory/brief.ts` | memory (5) |
+| `memory/wikilinks.ts`, `memory/vault.ts`, `memory/profile.ts`, `memory/injuries.ts`, `memory/recall.ts`, `memory/recall-strategy.ts`, `memory/recall-words.ts`, `memory/recall-fts.ts`, `memory/documents.ts`, `memory/brief.ts`, `settings.ts` | memory (5) |
 | `mcp/server.ts`, REST `route()` in `index.ts`, RPC methods in `coach.ts` | wiring (7) |
 | `claude.ts`, `reflection.ts`, `consolidation.ts`, `alarm()` and `setNextAlarm()` in `coach.ts` | reflection (8) |
 
@@ -581,8 +594,7 @@ export type History =
   | { kind: "exercise"; exercise: { slug: string; name: string }; sessions: { date: string; workout_id: string; title: string; sets: SetLog[] }[]; best: (SetLog & { date: string }) | null }
   | { kind: "workouts"; from: string; to: string; workouts: WorkoutSummary[] };
 
-export interface SearchableNote { path: string; body: string }
-export interface RecallHit { source: "note" | "injury" | "workout"; ref: string; text: string }
+export interface RecallHit { source: "note" | "injury" | "program" | "week" | "workout"; ref: string; text: string }
 export interface NoteSummary { path: string; kind: NoteKind; title: string; updated_at: string }
 export interface NoteView extends NoteSummary { frontmatter: Record<string, unknown>; body: string; linked_from: string[] }
 export interface NoteVersion { id: number; path: string; operation: "created" | "modified" | "deleted"; actor: string; at: string }
@@ -649,7 +661,10 @@ export function updateWorkout(sql: SqlStorage, input: UpdateWorkoutInput, injuri
 export function logWorkout(sql: SqlStorage, input: LogWorkoutInput, now: Date): WorkoutView | CoachError;
 export function logSet(sql: SqlStorage, input: LogSetInput, now: Date): LogSetResult | CoachError;
 export function getHistory(sql: SqlStorage, query: HistoryQuery, now: Date): History | CoachError;
-export function searchableWorkouts(sql: SqlStorage): SearchableNote[];
+export function workoutDocument(sql: SqlStorage, id: string): RecallDocument | null;   // null without notes, feedback, set or item notes
+export function programDocument(sql: SqlStorage, id: string): RecallDocument | null;
+export function weekDocument(sql: SqlStorage, weekStart: string): RecallDocument | null;   // null without a focus
+export function trainingDocuments(sql: SqlStorage): RecallDocument[];
 export function formatPrescription(p: Prescription): string;
 export function formatSet(set: SetLog): string;
 export function renderWorkoutLine(workout: WorkoutSummary): string;
@@ -673,7 +688,7 @@ export function linkKind(path: string): string;
 export const USER_MD = "USER.md", MEMORY_MD = "MEMORY.md", LEARNED = "Learned", LESSONS = "Lessons", MAX_VERSIONS_PER_NOTE = 50;
 export type Frontmatter = { [key: string]: JsonValue };   // JsonValue as Dumpling's profile.ts, exported from here
 export function readFile(sql: SqlStorage, path: string): { kind: NoteKind; frontmatter: Frontmatter; body: string; updated_at: string } | null;
-export function writeFile(sql: SqlStorage, path: string, kind: NoteKind, frontmatter: Frontmatter, body: string, now: string, actor: string): void;
+export function writeFile(sql: SqlStorage, path: string, kind: NoteKind, frontmatter: Frontmatter, body: string, now: string, actor: string): void;   // and indexes it
 export function deleteFile(sql: SqlStorage, path: string, now: string, actor: string): void;
 export function editSection(body: string, heading: string, edit: (lines: string[]) => string[]): string;
 export function sectionLines(body: string, heading: string): string[];
@@ -704,10 +719,45 @@ export function updateInjury(sql: SqlStorage, input: UpdateInjuryInput, now: Dat
 export function getInjury(sql: SqlStorage, id: string): Injury | null;
 export function listInjuries(sql: SqlStorage, statuses?: readonly InjuryStatus[]): Injury[];
 export function renderInjury(injury: Injury): string;
+export function injuryDocument(injury: Injury): RecallDocument;
+
+// memory/vault.ts, for recall
+export function noteDocument(path: string, body: string): RecallDocument;
+export function noteDocuments(sql: SqlStorage): RecallDocument[];
+
+// memory/documents.ts
+export interface RecallDocument { source: RecallHit["source"]; key: string; ref: string; text: string }
+export function allDocuments(sql: SqlStorage): RecallDocument[];
+
+// memory/recall-strategy.ts
+export interface ScoredHit extends RecallHit { score: number; at?: number }   // at: where the match starts in text
+export interface RecallStrategy { search(sql: SqlStorage, query: string, limit: number): ScoredHit[] | Promise<ScoredHit[]> }
+export function queryTerms(query: string): string[];
+
+// memory/recall-fts.ts
+export function syncDocument(sql: SqlStorage, source: RecallHit["source"], key: string, doc: RecallDocument | null): void;
+export function indexDocument(sql: SqlStorage, doc: RecallDocument): void;
+export function replaceIndex(sql: SqlStorage, docs: RecallDocument[]): void;
+export function matchExpression(terms: string[]): string;   // "a" OR "b"
+export const ftsStrategy: RecallStrategy;
+
+// memory/recall-words.ts
+export const wordsStrategy: RecallStrategy;
 
 // memory/recall.ts
-export function recall(sql: SqlStorage, query: string, workouts: SearchableNote[]): RecallHit[];
+export const MAX_RECALL_HITS = 6, RECALL_STRATEGY = "recall_strategy", DEFAULT_RECALL_STRATEGY = "fts";
+export const RECALL_STRATEGIES: ReadonlyMap<string, RecallStrategy>;   // fts, words
+export function resolveRecallStrategy(sql: SqlStorage, configured?: string): string;
+export function setRecallStrategy(sql: SqlStorage, name: string | null): void;
+export function rebuildRecallIndex(sql: SqlStorage): void;
+export function cut(text: string, at?: number): string;
+export function recall(sql: SqlStorage, query: string, configured?: string): Promise<RecallHit[]>;
 export function renderRecall(hits: RecallHit[]): string;
+
+// settings.ts
+export function getSetting(sql: SqlStorage, key: string): string | null;
+export function saveSetting(sql: SqlStorage, key: string, value: string): void;
+export function deleteSetting(sql: SqlStorage, key: string): void;
 
 // memory/brief.ts
 export interface BriefTraining { today: string; week: string; recent: string }   // already rendered by training
@@ -722,7 +772,8 @@ Each calls `this.init()` first, wraps writes in `transactionSync`, and returns p
 | --- | --- |
 | `getBrief(): string` | `buildBrief(sql, { today: workoutsOn(today).map(renderWorkout).join("\n\n"), week: renderWeekGlance(getWeek(weekStart), weekStart), recent: recentLogged(3).map(renderWorkoutLine).join("\n") }, now)` |
 | `getProfile()`, `saveProfile(patch, actor)`, `updateMe({ about?, profile? })`, `remember(fact)` | `memory/profile` |
-| `recall(query): RecallHit[]` | `recall(sql, query, searchableWorkouts(sql))` |
+| `recall(query): Promise<RecallHit[]>` | `recall(sql, query, env.RECALL_STRATEGY)`, through `read` like the other reads |
+| `setRecallStrategy(name \| null)` | `setRecallStrategy(sql, name)`, for tests and operators; no tool or route |
 | `searchExercises(query)` | `searchExercises(query, listCustomExercises(sql), injuries)` |
 | `getExercise(slug)`: `{ exercise, warnings } \| CoachError` | `findExercise`, `conflicts` |
 | `addExercise(input)`: `{ exercise, warnings } \| CoachError` | `addCustomExercise`, `conflicts` |

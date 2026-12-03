@@ -2,6 +2,7 @@ import type Anthropic from "@anthropic-ai/sdk";
 import { Validator, type Schema } from "@cfworker/json-schema";
 import { editSection, entryText, LEARNED, LESSONS, MEMORY_MD, MEMORY_START, readFile, rebuildLinks, sectionLines, USER_MD, writeFile } from "./memory/vault";
 import { errorCode, structured, structuredRequest, tidyList } from "./reflection";
+import { getSetting, saveSetting } from "./settings";
 
 /** A consolidation runs once this many workouts have been reflected on since the last one. */
 export const CONSOLIDATE_EVERY_REFLECTIONS = 5;
@@ -75,20 +76,12 @@ export function writeConsolidation(sql: SqlStorage, before: Learned, after: Lear
   rebuildLinks(sql);
 }
 
-function setting(sql: SqlStorage, key: string): string | null {
-  return sql.exec<{ value: string }>("SELECT value FROM settings WHERE key = ?", key).toArray()[0]?.value ?? null;
-}
-
-function saveSetting(sql: SqlStorage, key: string, value: string): void {
-  sql.exec("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value", key, value);
-}
-
 /**
  * Tidies what has been learned once enough workouts have been reflected on since the last time. It's tried once per batch: the
  * time is saved before the call, so a failure is logged, memory is left as it was and the next try waits for more reflections.
  */
 export async function consolidateIfDue(sql: SqlStorage, transaction: <T>(fn: () => T) => T, client: Anthropic, model: string, now: Date): Promise<void> {
-  const since = setting(sql, CONSOLIDATED_AT) ?? "";
+  const since = getSetting(sql, CONSOLIDATED_AT) ?? "";
   const reflected = sql.exec<{ n: number }>("SELECT COUNT(*) AS n FROM workouts WHERE reflected_at IS NOT NULL AND reflected_at > ?", since).one().n;
   const before = readLearned(sql);
   if (!needsConsolidation(before, reflected)) return;

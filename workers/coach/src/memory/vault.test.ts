@@ -128,6 +128,20 @@ describe("writeFile and versions", () => {
     expect(result.versions[1].actor).toMatch(/^restore:\d+$/);
     expect(result.missing).toBeNull();
   });
+
+  it("keeps each note's recall document in step with writes, restores and deletes", async () => {
+    const result = await withSql((sql) => {
+      const indexed = () => sql.exec<{ key: string; text: string }>("SELECT key, text FROM recall_index WHERE source = 'note' AND key = 'MEMORY.md'").toArray();
+      writeFile(sql, "MEMORY.md", "memory", {}, "# Memory\n\nFirst.\n", T1, "seed");
+      writeFile(sql, "MEMORY.md", "memory", {}, "# Memory\n\nSecond.\n", T2, "mcp");
+      const written = indexed();
+      restoreVersion(sql, versionsOf(sql, "MEMORY.md").at(-1)!.id, T3);
+      const restored = indexed();
+      deleteFile(sql, "MEMORY.md", T3, "user");
+      return { written, restored, deleted: indexed() };
+    });
+    expect(result).toEqual({ written: [{ key: "MEMORY.md", text: "# Memory\n\nSecond.\n" }], restored: [{ key: "MEMORY.md", text: "# Memory\n\nFirst.\n" }], deleted: [] });
+  });
 });
 
 describe("listNotes, getNote and rebuildLinks", () => {
