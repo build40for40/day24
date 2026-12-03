@@ -13,6 +13,10 @@ Shared 40 for 40 context, services and rules live in `../AGENTS.md`.
 A pnpm workspace, so the day can add artifacts without restructuring.
 
 - `apps/landing`: the landing page. Plain HTML in `public/day24/`, served as static assets by a Cloudflare Worker named `day24`. The folder is named after the URL path so the files match it.
+- `workers/coach`: the `day24-coach` Worker (`@day24/coach`). OAuth and the MCP server for ChatGPT and Claude, a REST API, and one `UserCoach` Durable Object per person. See `workers/coach/README.md`.
+- `instructions`: `@day24/instructions`, every tool name, description and the guide `open_coach` returns, plus the custom-instruction lines.
+- `plugin/skills/coach`: the Claude skill, generated from `instructions` with `pnpm --filter @day24/instructions skill`.
+- `docs`: `plan.md` (the shape and the decisions) and `spec.md` (the contract).
 - `apps/`, `workers/` and `packages/`: where the day's other apps, Workers and shared code go.
 
 `pnpm-workspace.yaml` lists the packages, the only lockfile is the root `pnpm-lock.yaml`, and the pnpm version is pinned in the root `package.json`. Run `pnpm install` from the root and `pnpm --filter <package> add <dep>` to add a dependency. Never npm or yarn, and never a `package-lock.json`. A new dependency with an install script needs an entry under `allowBuilds` in `pnpm-workspace.yaml`.
@@ -20,12 +24,16 @@ A pnpm workspace, so the day can add artifacts without restructuring.
 ## Commands
 
 - `pnpm dev`: the landing page at http://localhost:8787/day24/.
+- `pnpm test` and `pnpm typecheck`: run across every package that has them.
+- `pnpm --filter @day24/coach dev`: the coach Worker locally, with secrets in `workers/coach/.dev.vars`.
 - `pnpm run deploy`: deploy the landing page as the `40for40` wrangler profile. CI does this on every push to `main`.
-- Run wrangler as `pnpm --filter landing wrangler <args>`, never `npx wrangler`.
+- Run wrangler as `pnpm --filter landing wrangler <args>` or `pnpm --filter @day24/coach wrangler <args>`, never `npx wrangler`.
 
 ## CI and CD
 
-`.github/workflows/ci.yml` runs on every PR and every push to `main`. PRs get a preview link in a comment once the Worker exists, which is after the first deploy. Pushes to `main` deploy the landing page. Deploys use the `CLOUDFLARE_API_TOKEN` organisation secret.
+`.github/workflows/ci.yml` runs on every PR and every push to `main`, with no paths filter so it can be a required check. It dry-runs the landing deploy, typechecks and tests `instructions` and `workers/coach`, and gives PRs a preview link for the landing page in a comment once its Worker exists. The coach Worker has no PR preview, because Cloudflare gives no preview URLs to a Worker with a Durable Object.
+
+Pushes to `main` deploy the landing page and `workers/coach`. Deploys use the `CLOUDFLARE_API_TOKEN` organisation secret, and the coach deploy also sends `ANTHROPIC_API_KEY` and `WORKOS_API_KEY`.
 
 ## The problem
 
@@ -52,7 +60,7 @@ From the Superthread pages "Day 24 - ideation" and "Day 24 - brief & plan".
 
 ## Decided
 
-Don't record architecture, design or tech choices here until the team has made them. Decided on 3 December 2026:
+**Product and persona decisions (3 December 2026).**
 
 - **Name:** Encore40 (was Encore). Private use only, not a commercial app. Aimed at people around 40 who used to train seriously. The "on the decline" angle was dropped: no coach shames anyone, and hard coaches still take injury seriously.
 - **The athlete picks the coach, never the idol.** You can train like Kobe and be coached by Ferguson. The idol only sets the programme.
@@ -68,3 +76,20 @@ Don't record architecture, design or tech choices here until the team has made t
 - **Opening music:** a stretch goal. Ignore it for now. Notes on what the hosts allow are in `docs/harness-and-personality.md`, section 12.
 
 The reasoning and the proposed design are in `docs/harness-and-personality.md`. Anything in it not listed here is still a proposal.
+
+**Technical decisions (the Coach MCP build).**
+
+Details and reasons are in `docs/plan.md`.
+
+- **MCP stack:** `createMcpHandler` from `agents`, `@modelcontextprotocol/server` and `@cloudflare/workers-oauth-provider`, pinned to Dumpling's versions.
+- **Sign-in:** the shared WorkOS AuthKit app, with the token carrying the WorkOS user id.
+- **Hosts:** MCP at `https://day24.build40for40.com/mcp`, REST API at `build40for40.com/day24/api`, landing page at `/day24/`.
+- **Database:** one `UserCoach` Durable Object per person with its own SQLite, named by WorkOS user id.
+- **Exercise catalogue:** curated JSON bundled with the Worker, plus a per-person `custom_exercises` table.
+- **Memory:** tools with narrow fields, never free-form writes. Structured tables for what code reasons about (injuries, plans, logs), a markdown vault with versions for what the coach learns (`USER.md`, `MEMORY.md`, session notes).
+- **Reflection:** after a logged workout, the Durable Object's alarm runs one Opus call and files lessons into the vault. Optional: without `ANTHROPIC_API_KEY` every tool still works.
+- **One week at a time:** a program holds a goal and a run of weeks, but only the current week has workouts.
+- **Injury safety:** each injury lists patterns and exercises to avoid, and planning and exercise search return warnings against active injuries.
+- **Instructions:** one `instructions/` package holds every tool name, description and the guide, and the Claude skill is generated from it.
+- **Writes:** six read-only tools, and one `execute` tool that runs a model-written script against a typed `coach.*` API in a Dynamic Worker (the `LOADER` binding) with no network. It replaced the nine write tools.
+- **Not in this build:** nutrition, the voice client, video form feedback, a widget, importing a large open exercise dataset.

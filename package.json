@@ -7,6 +7,8 @@
   "packageManager": "pnpm@12.6.0",
   "scripts": {
     "dev": "pnpm --filter landing dev",
-    "deploy": "pnpm --filter landing run deploy"
+    "deploy": "pnpm --filter landing run deploy",
+    "test": "pnpm -r --if-present test",
+    "typecheck": "pnpm -r --if-present typecheck"
   }
 }

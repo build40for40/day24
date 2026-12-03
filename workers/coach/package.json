@@ -1,0 +1,31 @@
+{
+  "name": "@day24/coach",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The Day 24 coach: a Worker in front of one UserCoach Durable Object per person, which ChatGPT and Claude drive through MCP tools.",
+  "type": "module",
+  "scripts": {
+    "dev": "pnpm wrangler dev",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "types": "wrangler types --env-interface Env --strict-vars false",
+    "wrangler": "env -u CLOUDFLARE_API_KEY -u CLOUDFLARE_EMAIL wrangler --profile 40for40"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.4.0",
+    "@cfworker/json-schema": "^4.1.6",
+    "@cloudflare/codemode": "0.5.6",
+    "@cloudflare/workers-oauth-provider": "1.2.4",
+    "@day24/instructions": "workspace:*",
+    "@modelcontextprotocol/server": "2.4.0",
+    "agents": "0.33.0",
+    "jose": "^6.2.15",
+    "zod": "^4.6.6"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "^1.6.0",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.0",
+    "wrangler": "^4.158.0"
+  }
+}
