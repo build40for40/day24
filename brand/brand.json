@@ -1,0 +1,402 @@
+{
+  "version": "0.1",
+  "name": {
+    "app": "Encore40",
+    "direction": "Members' Club",
+    "mark": "Encore XL (40 in Roman numerals)"
+  },
+  "frame": {
+    "who": "Former high school, college or semi-pro athletes around 40, with kids and less time, who want to compete again as weekend warriors.",
+    "what": "A personal coach inside Claude or ChatGPT: builds a programme around whose prime you want to train like, speaks as the coach you pick, logs every session and remembers injuries.",
+    "where": "In a chat, mostly on a phone, at the gym, the court or the park. Text only, plus a landing page.",
+    "when": "Before a session (the game plan), mid-workout (terse), after (the wrap-up) and at the end of a four to five week block.",
+    "why": "They want the coach they used to have, with a real log and memory, and nothing generic.",
+    "feeling": "Respected as an athlete: driven, looked after and a bit amused. Premium and quietly confident, never cold, never shouty."
+  },
+  "idea": {
+    "metaphor": "A private members' club for comebacks, where the coach knows your name and your shoulder.",
+    "summary": "A dark, restrained base with warm bone type and one rationed orange accent. Serif voice for the big moments, small tracked sans for the functional bits, and a mono face for numbers, so it feels precise without feeling clinical.",
+    "never": [
+      "A cold white clinical lab, the Nike or Gatorade performance lab look",
+      "A locker room: chalkboards, varsity jackets, jersey nostalgia",
+      "A stage: spotlight, curtains, a concert poster",
+      "Gym bro: neon, shouting, flames, hard hats",
+      "Pure white or pure black",
+      "Stock photos of people grinning at dumbbells"
+    ]
+  },
+  "principles": {
+    "items": [
+      "Dark and calm does the work, so the numbers and the coach do the talking",
+      "Serif for feeling, sans for function, mono for numbers",
+      "One orange pop per screen, and turquoise only when something is done or good",
+      "Wry and warm in the words, precise in the data",
+      "Short beats long: a reply is a few lines, never a book",
+      "Big enough to tap: buttons and inputs are 48px tall everywhere"
+    ]
+  },
+  "colour": {
+    "palette": {
+      "base": [
+        {
+          "name": "Ink",
+          "hex": "#0E1012",
+          "use": "Main background everywhere, replaces black"
+        },
+        {
+          "name": "Graphite",
+          "hex": "#17191C",
+          "use": "Alternate sections"
+        },
+        {
+          "name": "Slate",
+          "hex": "#23262B",
+          "use": "Cards and inputs"
+        },
+        {
+          "name": "Line",
+          "hex": "#343840",
+          "use": "Dividers and quiet detail"
+        }
+      ],
+      "anchor": [
+        {
+          "name": "Bone",
+          "hex": "#F3EFE7",
+          "use": "Headlines, body text, logo, outlined buttons. Replaces white"
+        },
+        {
+          "name": "Stone",
+          "hex": "#B8B3A8",
+          "use": "Secondary text"
+        },
+        {
+          "name": "Ash",
+          "hex": "#8F8E89",
+          "use": "Muted text and labels, never for body copy"
+        }
+      ],
+      "accent": [
+        {
+          "name": "Tango",
+          "hex": "#E5542B",
+          "use": "The one orange pop: primary button, one word in a headline, a key number. Inspired by Pantone Tangerine Tango"
+        },
+        {
+          "name": "Turquoise",
+          "hex": "#3FB8AF",
+          "use": "Done, good news and positive data: a completed set, a gain, a chart bar that moved"
+        },
+        {
+          "name": "Deep teal",
+          "hex": "#14706E",
+          "use": "Filled turquoise chips with Bone text"
+        }
+      ]
+    },
+    "never": [
+      "#FFFFFF",
+      "#000000",
+      "Orange for body text",
+      "Orange and turquoise side by side in one component"
+    ],
+    "proportions": {
+      "base": 75,
+      "anchor": 20,
+      "accent": 5
+    },
+    "contrast": {
+      "pairs": [
+        {
+          "text": "Bone",
+          "on": "Ink",
+          "ratio": "16.62:1",
+          "passes": "AAA"
+        },
+        {
+          "text": "Bone",
+          "on": "Slate",
+          "ratio": "13.23:1",
+          "passes": "AAA"
+        },
+        {
+          "text": "Stone",
+          "on": "Ink",
+          "ratio": "9.13:1",
+          "passes": "AAA"
+        },
+        {
+          "text": "Stone",
+          "on": "Slate",
+          "ratio": "7.26:1",
+          "passes": "AAA"
+        },
+        {
+          "text": "Ash",
+          "on": "Ink",
+          "ratio": "5.81:1",
+          "passes": "AA"
+        },
+        {
+          "text": "Ash",
+          "on": "Slate",
+          "ratio": "4.62:1",
+          "passes": "AA"
+        },
+        {
+          "text": "Tango",
+          "on": "Ink",
+          "ratio": "5.12:1",
+          "passes": "AA"
+        },
+        {
+          "text": "Ink",
+          "on": "Tango",
+          "ratio": "5.12:1",
+          "passes": "AA (button text is Ink, not Bone)"
+        },
+        {
+          "text": "Bone",
+          "on": "Tango",
+          "ratio": "3.25:1",
+          "passes": "Fails body text. Never used"
+        },
+        {
+          "text": "Tango",
+          "on": "Slate",
+          "ratio": "4.07:1",
+          "passes": "Large text only (24px, or 19px bold)"
+        },
+        {
+          "text": "Turquoise",
+          "on": "Ink",
+          "ratio": "7.89:1",
+          "passes": "AAA"
+        },
+        {
+          "text": "Turquoise",
+          "on": "Slate",
+          "ratio": "6.28:1",
+          "passes": "AAA"
+        },
+        {
+          "text": "Bone",
+          "on": "Deep teal",
+          "ratio": "5.13:1",
+          "passes": "AA"
+        }
+      ]
+    }
+  },
+  "typography": {
+    "faces": [
+      {
+        "family": "Cormorant Garamond",
+        "weights": [
+          400,
+          500,
+          600
+        ],
+        "source": "Google Fonts",
+        "role": "Display and coach names"
+      },
+      {
+        "family": "Inter",
+        "weights": [
+          400,
+          500,
+          600
+        ],
+        "source": "Google Fonts",
+        "role": "Body and interface"
+      },
+      {
+        "family": "IBM Plex Mono",
+        "weights": [
+          400,
+          500
+        ],
+        "source": "Google Fonts",
+        "role": "Numbers, charts and logged sets"
+      }
+    ],
+    "scale": [
+      {
+        "role": "Hero",
+        "face": "Cormorant Garamond",
+        "weight": 500,
+        "size": "64px",
+        "lineHeight": 1.05
+      },
+      {
+        "role": "Title",
+        "face": "Cormorant Garamond",
+        "weight": 500,
+        "size": "40px",
+        "lineHeight": 1.1
+      },
+      {
+        "role": "Statement",
+        "face": "Cormorant Garamond",
+        "weight": 400,
+        "size": "28px",
+        "lineHeight": 1.25
+      },
+      {
+        "role": "Body",
+        "face": "Inter",
+        "weight": 400,
+        "size": "16px",
+        "lineHeight": 1.6
+      },
+      {
+        "role": "Label",
+        "face": "Inter",
+        "weight": 600,
+        "size": "12px",
+        "case": "uppercase, 0.12em tracking"
+      },
+      {
+        "role": "Number",
+        "face": "IBM Plex Mono",
+        "weight": 500,
+        "size": "16px",
+        "lineHeight": 1.4
+      }
+    ],
+    "rules": [
+      "Cormorant only at 28px and above, it is too thin below",
+      "Inter for anything you read or tap",
+      "Plex Mono for every number, load and chart",
+      "One italic word per headline at most, for emphasis"
+    ]
+  },
+  "imagery": {
+    "rules": [
+      "No stock gym photos",
+      "If a photo is used it is dark, low-key and a single real person mid-effort, never posed",
+      "Numbers and type carry most screens, so it works with no photo at all",
+      "Icons are 24px, 1.5px line, round ends, Bone"
+    ],
+    "referenceOnly": [
+      "Third Space and Equinox photography is direction only, never ours to use"
+    ]
+  },
+  "components": {
+    "shapes": "Pills for anything you tap or tag. 16px corners for cards and inputs.",
+    "items": [
+      {
+        "name": "Primary button",
+        "spec": "48px tall, full pill, Inter 600 14px uppercase, Tango fill with Ink text. Hover lightens Tango a notch, focus gets a 2px Bone ring, disabled is Slate with Ash text"
+      },
+      {
+        "name": "Secondary button",
+        "spec": "48px tall, full pill, 1px Bone outline, Bone text, same states"
+      },
+      {
+        "name": "Input",
+        "spec": "48px tall, underline in Line, label above in Ash, focus underline turns Bone"
+      },
+      {
+        "name": "Tag",
+        "spec": "Slate pill, 32px tall, Inter 500 13px. A done tag is Deep teal with Bone text"
+      },
+      {
+        "name": "Card",
+        "spec": "Slate, 16px corners, no border or shadow, title in Cormorant 28, two lines max"
+      },
+      {
+        "name": "Text chart",
+        "spec": "Plex Mono bars of block characters, a label, a percentage, then one plain caption line saying it is a judgement call"
+      },
+      {
+        "name": "Coach chip",
+        "spec": "The coach's name in Cormorant with the tagline in Inter Stone beneath"
+      }
+    ]
+  },
+  "layout": {
+    "spacing": [
+      4,
+      8,
+      12,
+      16,
+      24,
+      32,
+      48,
+      64,
+      96
+    ],
+    "radii": {
+      "pill": "999px",
+      "card": "16px",
+      "input": "0 (underline)"
+    },
+    "rules": [
+      "Phone first: everything works at 390px wide with no horizontal scroll",
+      "Wordmark top left in Cormorant caps, tiny tracked sans navigation, one pill button top right",
+      "Big serif statement sections separated by space, not lines",
+      "Dark by default, no light theme for now"
+    ]
+  },
+  "motion": {
+    "rules": [
+      "Slow fades only, 200 to 300ms",
+      "Nothing bounces or slides",
+      "Respect prefers-reduced-motion"
+    ]
+  },
+  "voice": {
+    "rules": [
+      "Wry and warm, like a good coach who has seen it all, never corporate",
+      "Short: up to two sentences for a headline, a few lines for a reply",
+      "Treat them as an athlete, never a beginner, and never mention their age as a problem",
+      "Real things: your shoulder, your serve, the quarter final",
+      "House rules: informal, funny, no dashes mid-sentence, every time in UK time"
+    ],
+    "samples": [
+      "Your knees have opinions. Your coach has a plan.",
+      "Pick whose prime you want. We'll sort the rest.",
+      "Welcome back. Your shoulder remembers."
+    ],
+    "sayNot": [
+      {
+        "say": "Whose prime do you want to train like?",
+        "not": "What is your fitness level?"
+      },
+      {
+        "say": "Good, that's the old ceiling",
+        "not": "Great job! Keep it up!"
+      },
+      {
+        "say": "Week two starts Monday",
+        "not": "Your personalised 12-week transformation journey"
+      }
+    ]
+  },
+  "audiences": {
+    "views": [
+      "One view: the athlete. The landing page and any artifact use the same tokens. Inside the chat the brand is the voice and the text chart, because the host draws everything else."
+    ]
+  },
+  "references": {
+    "liked": [
+      "Third Space: dark near-black base, a serif wordmark and headlines with a small tracked sans for navigation, pill buttons, and a wry human voice. The serif is what makes the lab feel warm",
+      "Equinox: monochrome confidence and restraint, without its stark exclusive tone"
+    ],
+    "disliked": [
+      "Nike and Gatorade performance labs: credible but cold and generic",
+      "Locker room: nostalgic costume",
+      "Stage and spotlight: a gimmick that doesn't fit a training log"
+    ]
+  },
+  "openQuestions": {
+    "items": [
+      "Final accent: Tango orange as the one pop, with turquoise for done and good news. Teal-led like Third Space is the alternative",
+      "The Encore XL wordmark: how the XL sits (a small superscript, a second line, or an outlined mark)",
+      "Photography: none for now, or a dark single-person set later",
+      "Coach accent tints: each coach could carry a small tint on the landing page",
+      "Opening music is a stretch goal and has no brand impact yet"
+    ]
+  }
+}

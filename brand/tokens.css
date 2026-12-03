@@ -1,0 +1,43 @@
+/* Encore40 brand tokens: Members' Club. Source of truth is brand/brand.json.
+   Dark by default. Orange is the one pop, turquoise means done or good. */
+
+@import url("https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap");
+
+:root {
+  /* Base */
+  --ink: #0E1012;
+  --graphite: #17191C;
+  --slate: #23262B;
+  --line: #343840;
+
+  /* Anchor */
+  --bone: #F3EFE7;
+  --stone: #B8B3A8;
+  --ash: #8F8E89;
+
+  /* Accent */
+  --tango: #E5542B;
+  --turquoise: #3FB8AF;
+  --deep-teal: #14706E;
+
+  /* Type */
+  --font-display: "Cormorant Garamond", Georgia, serif;
+  --font-body: "Inter", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+
+  --text-hero: 64px;
+  --text-title: 40px;
+  --text-statement: 28px;
+  --text-body: 16px;
+  --text-label: 12px;
+
+  /* Spacing and shape */
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px;
+  --space-5: 24px; --space-6: 32px; --space-7: 48px; --space-8: 64px; --space-9: 96px;
+  --radius-pill: 999px;
+  --radius-card: 16px;
+  --tap: 48px;
+}
+
+html { background: var(--ink); color: var(--bone); font-family: var(--font-body); }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

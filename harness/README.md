@@ -25,7 +25,7 @@ How these fit together, and the risks, are in `docs/architecture.md`.
 
 ## A change from the earlier proposal
 
-The thesis must be the chosen coach's, so the coach is picked before the reveal. The first message asks both questions at once (idol and coach) and the reveal is spoken by the chosen coach. The default is the neutral coach if they skip it.
+The thesis must be the chosen coach's, so the coach is picked before the reveal. The first message asks both questions at once (idol and coach) and the reveal is spoken by the chosen coach. The default is Alex Ferguson if they skip it.
 
 ## Try these when testing
 
