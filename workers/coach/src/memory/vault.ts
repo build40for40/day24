@@ -65,6 +65,17 @@ export function deleteFile(sql: SqlStorage, path: string, now: string, actor: st
   sql.exec("INSERT INTO file_versions (path, operation, kind, frontmatter, body, actor, at) VALUES (?, 'deleted', ?, ?, ?, ?, ?)", path, current.kind, current.frontmatter, current.body, actor, now);
 }
 
+/** Moves a note to a free path, taking its version history with it so every version stays restorable under the new path. False when there's nothing to move or the path is taken. */
+export function moveFile(sql: SqlStorage, from: string, to: string, now: string, actor: string): boolean {
+  const current = fileRow(sql, from);
+  if (!current || fileRow(sql, to)) return false;
+  sql.exec("UPDATE file_versions SET path = ? WHERE path = ?", to, from);
+  sql.exec("DELETE FROM files WHERE path = ?", from);
+  syncDocument(sql, "note", from, null);
+  writeFile(sql, to, current.kind as NoteKind, JSON.parse(current.frontmatter), current.body, now, actor);
+  return true;
+}
+
 /** Rewrites the list under `## heading`, adding the section at the end when it's missing and dropping it when it ends up empty. */
 export function editSection(body: string, heading: string, edit: (lines: string[]) => string[]): string {
   const lines = body.replace(/\s+$/, "").split("\n");

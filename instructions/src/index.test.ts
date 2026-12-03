@@ -89,6 +89,13 @@ describe("the coach's wording", () => {
     for (const old of ["**Goals:**", "**Time:**", "**Equipment:**"]) expect(OPEN_COACH_GUIDE).not.toContain(old);
   });
 
+  it("explains the wiki: what goes where, and how to ingest, query, reorganise and lint", () => {
+    for (const phrase of ["## The wiki", "wiki/SCHEMA.md", "wiki/index.md", "read_wiki", "coach.appendLog", "coach.movePage", "planning warns from the injury record", "Never store applies to the wiki too"]) {
+      expect(OPEN_COACH_GUIDE).toContain(phrase);
+    }
+    for (const step of ["Ingest", "Query", "Reorganise", "Lint"]) expect(OPEN_COACH_GUIDE).toContain(`**${step}:**`);
+  });
+
   it("only names tools and API methods that exist", () => {
     const tools = new Set<string>(Object.values(TOOL_NAMES));
     const methods = new Set<string>(Object.values(API_NAMES));

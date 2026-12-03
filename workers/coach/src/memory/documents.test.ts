@@ -30,13 +30,16 @@ describe("allDocuments", () => {
     });
     expect(docs.map((doc) => [doc.source, doc.ref])).toEqual([
       ["note", "USER.md"],
+      ["note", "wiki/SCHEMA.md"],
+      ["note", "wiki/index.md"],
+      ["note", "wiki/log.md"],
       ["injury", expect.stringMatching(/^injury in_[a-z0-9]{10}: Fake left knee$/)],
       ["program", expect.stringMatching(/^program pg_[a-z0-9]{10}: Fake comeback block$/)],
       ["week", "week of 2026-11-30"],
       ["workout", expect.stringMatching(/^workout wk_[a-z0-9]{10}, 2026-12-01 Fake lower body$/)],
     ]);
-    expect(docs[2].text).toBe("Goal: Fake goal: serve without a sore elbow\nStarted: 2026-11-30");
-    expect(docs[3].text).toBe("Focus: Fake focus on legs");
-    expect(docs[4].text).toMatch(/^Fake lower body\n.+: Fake pause at the bottom$/);
+    expect(docs[5].text).toBe("Goal: Fake goal: serve without a sore elbow\nStarted: 2026-11-30");
+    expect(docs[6].text).toBe("Focus: Fake focus on legs");
+    expect(docs[7].text).toMatch(/^Fake lower body\n.+: Fake pause at the bottom$/);
   });
 });

@@ -12,6 +12,7 @@ import {
   profilePatch,
   slug,
   updateInjuryInput,
+  wikiPath,
 } from "./contract";
 
 describe("input schemas", () => {
@@ -29,6 +30,12 @@ describe("input schemas", () => {
     expect(isoDate.safeParse("2026-02-30").success).toBe(false);
     expect(slug.safeParse("my-fake-row").success).toBe(true);
     expect(slug.safeParse("my--fake").success).toBe(false);
+  });
+
+  it("only takes wiki paths that stay under wiki/ and end .md", () => {
+    expect(wikiPath.parse(" wiki/tennis/serve-toss.md ")).toBe("wiki/tennis/serve-toss.md");
+    expect(wikiPath.safeParse("wiki/SCHEMA.md").success).toBe(true);
+    for (const path of ["USER.md", "sessions/x.md", "wiki/../USER.md", "/wiki/x.md", "wiki/x", "wiki/a b.md", "wiki/a/b/c/d/e/f.md"]) expect(wikiPath.safeParse(path).success, path).toBe(false);
   });
 
   it("keeps profile answers inside the closed lists", () => {

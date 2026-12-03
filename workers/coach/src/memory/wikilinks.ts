@@ -1,4 +1,4 @@
-const WIKILINK = /\[\[([^[\]|#\n]+)(?:#[^[\]|\n]*)?(?:\|[^[\]\n]*)?\]\]/g;
+const WIKILINK = /\[\[([^[\]|#\n]+)((?:#[^[\]|\n]*)?(?:\|[^[\]\n]*)?)\]\]/g;
 
 /** The vault path a link target points at: `sessions/abc` and `sessions/abc.md` are the same note. */
 export function resolveLink(target: string): string | null {
@@ -17,8 +17,14 @@ export function parseWikilinks(body: string): string[] {
   return [...paths];
 }
 
+/** Points every link to `from` at `to` instead, keeping any heading or label. */
+export function rewriteLinks(body: string, from: string, to: string): string {
+  return body.replace(WIKILINK, (link, target: string, rest: string) => (resolveLink(target) === from ? `[[${to.replace(/\.md$/, "")}${rest}]]` : link));
+}
+
 export function linkKind(path: string): string {
-  return path.startsWith("sessions/") ? "session" : "note";
+  if (path.startsWith("sessions/")) return "session";
+  return path.startsWith("wiki/") ? "wiki" : "note";
 }
 
 export function wikilink(path: string, label?: string): string {

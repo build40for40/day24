@@ -175,7 +175,7 @@ describe("one person per Durable Object", () => {
     const seen = await runInDurableObject(coachFor(bob), (coach: UserCoach) => {
       coach.init();
       seedUserMd(coach.sql, T);
-      return { profile: getProfile(coach.sql), files: coach.sql.exec("SELECT path FROM files").toArray().length };
+      return { profile: getProfile(coach.sql), files: coach.sql.exec("SELECT path FROM files WHERE kind != 'wiki'").toArray().length };
     });
     expect(seen.profile).toEqual({ profile: EMPTY_PROFILE, about: "", learned: [], onboarding_needed: true, updated_at: expect.any(String) });
     expect(seen.files).toBe(1);

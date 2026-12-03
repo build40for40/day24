@@ -1,5 +1,5 @@
 import type { RecallDocument } from "./documents";
-import { queryTerms, type RecallStrategy, type ScoredHit } from "./recall-strategy";
+import { queryTerms, type RecallScope, type RecallStrategy, type ScoredHit } from "./recall-strategy";
 
 const REF_WEIGHT = 2;
 const MARK = "\u0001";
@@ -22,16 +22,21 @@ export const matchExpression = (terms: string[]): string => terms.map((term) => 
 
 /** SQLite FTS5 over recall_index: stemmed words, ranked by BM25 with the ref counting double. */
 export const ftsStrategy = {
-  search(sql: SqlStorage, query: string, limit: number): ScoredHit[] {
+  search(sql: SqlStorage, query: string, limit: number, scope?: RecallScope): ScoredHit[] {
     const terms = queryTerms(query);
     if (!terms.length) return [];
+    const prefix = scope?.prefix ?? null;
     return sql
       .exec<{ source: ScoredHit["source"]; ref: string; text: string; marked: string; rank: number }>(
         `SELECT source, ref, text, highlight(recall_index, 3, ?, '') AS marked, bm25(recall_index, 0, 0, ?, 1) AS rank
-         FROM recall_index WHERE recall_index MATCH ? ORDER BY rank, ref LIMIT ?`,
+         FROM recall_index WHERE recall_index MATCH ? AND (? IS NULL OR (source = 'note' AND substr(key, 1, length(?)) = ?))
+         ORDER BY rank, ref LIMIT ?`,
         MARK,
         REF_WEIGHT,
         matchExpression(terms),
+        prefix,
+        prefix,
+        prefix,
         limit,
       )
       .toArray()

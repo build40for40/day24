@@ -33,6 +33,15 @@ describe("coachApi", () => {
     expect(calls).toEqual(["remember"]);
   });
 
+  it("keeps wiki writes under wiki/ before they reach the coach", async () => {
+    const writePage = vi.fn();
+    const api = coachApi(fakeCoach({ writePage, movePage: writePage, removePage: writePage }));
+    await expect(api.writePage({ path: "USER.md", body: "Forged" })).rejects.toThrow(/^coach\.writePage: .*under wiki\//s);
+    await expect(api.movePage({ from: "wiki/fake.md", to: "sessions/fake.md" })).rejects.toThrow(/^coach\.movePage: /);
+    await expect(api.removePage({ path: "wiki/../MEMORY.md" })).rejects.toThrow(/^coach\.removePage: /);
+    expect(writePage).not.toHaveBeenCalled();
+  });
+
   it("asks searchExercises for a query or a filter", async () => {
     await expect(coachApi(fakeCoach()).searchExercises({})).rejects.toThrow("coach.searchExercises: Send a query or at least one filter.");
   });
