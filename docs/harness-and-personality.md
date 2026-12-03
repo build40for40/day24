@@ -280,3 +280,114 @@ What the hosts allow, as far as I know. I haven't tested any of it, and the Apps
 4. Nutrition: stretch goal.
 5. Age or health screen before harsh modes: still open, and more relevant now the coaches are real and intense.
 6. Demo host: still open (see the ChatGPT plan limits from Day 13).
+
+## 13. Idol-first onboarding (3 December, revised)
+
+Name is **Encore40**, for people around 40 who used to train seriously. The "clearly on the decline" angle was dropped on 3 December: good coaches, even hard ones like Ferguson or Goggins, take injury seriously and don't treat it as weakness. Recorded in `AGENTS.md`. This replaces the seven question onboarding in section 6. It keeps that section's rules: record answers through tools, never block the first useful output, and treat the user as an athlete, never a beginner.
+
+The opposite of every other fitness app: no "what's your level" and no "how many days can you train". The user is handed the real thing first and adjusts it.
+
+### The journey
+
+1. **Launch.** The user says "I want to launch Encore40". The skill asks one loose question: "If you could train like anyone in their prime, who would it be?" It works for athletes, actors and characters (Kobe, Arnold, Beckham, Brad Pitt, Gerard Butler in 300). If they name a goal and no idol (win the West London club tournament), the system picks the idol for them from the sport.
+2. **Read the idol.** The model says what it took from the answer in a few words ("so you're after size, not a half marathon") and carries on. A wrong guess costs one correction.
+
+   | Idol | Likely aim | Not training for |
+   | --- | --- | --- |
+   | Arnold, The Rock | Size, hypertrophy, volume | Marathons |
+   | Federer, Roddick | Court movement, serve power or efficiency, longevity | Mass |
+   | Lance Armstrong, Mo Farah | Endurance, aerobic base, weight control | Explosive power, big muscles |
+   | Ronaldo, Beckham | Sprint, repeat power, or technique and delivery | |
+   | Kobe, AAU ball | Skill volume, footwork, conditioning, obsessive craft | |
+3. **Build the whole programme in the backend, show week one.** The server records the whole first block in the idol's style (below), and the user sees the legend card and week one, in line with "one week at a time". It is their programme from the start, not a sample.
+4. **The pivot, said as a dare.** Straight after the reveal, one line that invites the truth without asking a form question. Drafts:
+   - "Mamba mentality it is. That's week one of your first block, built the way Kobe trained. If there's anything I should know before we lock it in, an old injury, your age, the hours you really have, now's the moment. Otherwise we go full Mamba."
+   - "You want to be the new Black Mamba? Then tell me what's wrong with you. Knees, shoulders, kids, age. Otherwise it's Kobe's week, as written."
+5. **The adjustment.** The answer ("hold on, I'm 40 and my shoulder's gone", or "I was elite until 28, now four kids, and I keep losing in the quarter finals") reshapes the arc: dates backward from a goal, trims volume, swaps in rehab. The user sees what changed against the idol's version.
+6. **Save week one.** Only now is it recorded as the user's plan.
+
+### Programme length
+
+Decided: blocks of four to five weeks, which is how athletes usually train. Twelve weeks was too long. The backend builds one block at a time, with a lighter last week, and the user sees one week. When the user has a dated goal, the system sketches the blocks backward from it but only builds the current one in detail. Kobe's own routine was an offseason grind and not a published programme, so "the Kobe block" is a style template built from what he's known for.
+
+### Where the coach comes in
+
+Decided: **the athlete picks the coach, never the idol.** You can train like Kobe and be coached by Ferguson, or train like Serena and want Goggins. The idol only sets the programme. Up to the reveal, the neutral Encore40 voice speaks. Changed on 3 December: the coach is asked for in the first message, together with the idol, so the reveal and its thesis are in the chosen coach's voice. The default is the neutral coach if they skip it.
+
+### Rules
+
+- **Never schedule the unmodified ideal.** Week one is always a ramp-in week, even if the user answers nothing at the pivot. "Otherwise we go full Mamba" must still be safe: lighter load, a pain check, and the coach asks once more, lightly, about injuries.
+- **Existing injuries override the idol.** A shoulder history trims overhead and pressing before week one, as in the brief's injury memory.
+- **Age shapes the arc.** At 40, recovery sets volume and the number of hard days. Say so lightly, not as a lecture.
+- **Label it "what he's known for".** Don't claim exact routines, and don't copy routines out of a published book.
+- **Capture the old peak.** Peak age, how it ended and how long ago. Past training history changes how fast they can ramp.
+- **No shaming.** No coach mocks the user's body, age or injury. Hard coaches still take injury seriously, and the safety floor from section 4 holds for all of them.
+- **Unknown idol.** If the model doesn't know them, ask one line about what they do that you want, and carry on.
+
+### Kobe as a coach
+
+He earns a slot separate from Goggins: Goggins is suffering and willpower, Mamba mentality is obsessive preparation and craft. Keep Goggins and Ferguson as the anchors, with Kobe as an option in place of Bobby Knight.
+
+### Still open
+
+1. Should the reveal also show a rough map of the blocks to a dated goal, or only the first block?
+2. What does the wrap-up look like? See section 14.
+
+## 14. What the ChatGPT trial teaches (3 December)
+
+You ran the plain prompt in ChatGPT (a 40 year old, ex college tennis, three kids, plays like Roddick, a tournament in 90 days) and sent the three charts. The content was right. The experience wasn't: too long, no real interface. That is the gap the plugin fills, so the harness is mostly about what to show and how much.
+
+### What it did well, to keep
+
+1. **It found the objective.** Win the club title, stuck at quarter and semi finals. Not everyone will say that, so the harness infers it where it can and asks only once, gently, if it can't.
+2. **A game plan up front, like a coach.** (Corrected on 3 December: the thesis line ChatGPT wrote reads as AI and is dropped.) The thesis is the chosen coach's own view on getting this athlete to their objective, in their psychology and voice. A tough coach, a loving one and a gentle one open differently. That is the point of picking a coach.
+3. **A reasoned strengths against weaknesses call.** It said to invest in weaknesses and why: reaching one more ball and surviving a third set is worth more than a slightly better serve. The user can push back, but there's a reason on the table.
+4. **A focus split.** One bar chart of where time goes (court speed 30, endurance 25, lower body power 20, mobility 15, serve and rotation 10).
+5. **A phased cycle.** Foundation, Development, Competition, with load against readiness.
+6. **A before and after.** When the shoulder came up, it showed the old split against the new one: shoulder rehab from 15 to 30, extra upper body power from 10 to 0. This is exactly the pivot's "here's what changed against the idol's version".
+7. **Honest captions.** "A deliberate coaching allocation, rather than a scientifically prescribed ratio" and "illustrative, not a measured fitness forecast". Keep these. The percentages are a judgement, and a chart makes them look like measurements.
+8. **Drills explained**, with how far to run for lateral recovery.
+
+### What to fix
+
+- **Length.** Show four things and no more: the thesis, the focus split, the block in one line per phase, and this week. Everything else comes on request ("show me the drills", "why this?").
+- **Court only.** Lateral and forward-back work doesn't need a tennis court. Tag each drill with where it can be done (court, park, pavement, gym, home) and let the user say where they are.
+- **No interface.** The host decides how things render, so the tool result carries the content as compact text first (a text bar chart works everywhere) plus structured data a ChatGPT widget or a Claude artifact can draw later.
+
+```text
+Court speed        ██████░░░░  30%
+Endurance          █████░░░░░  25%
+Lower body power   ████░░░░░░  20%
+Mobility           ███░░░░░░░  15%
+Serve and rotation ██░░░░░░░░  10%
+Judgement call, not a measured ratio.
+```
+
+### Map to the product
+
+| ChatGPT trial | Encore40 |
+| --- | --- |
+| Objective found from the prompt | Pivot asks for the goal if it's missing |
+| Thesis line | First line of every block, written by the coach in its voice |
+| Focus split chart | Stored as the block's focus split, shown as a text chart |
+| 90 day cycle | A four to five week block, with phases inside it |
+| Old against new after the shoulder | Shown every time the plan changes: injury, missed weeks, a new goal |
+| Drill explanations | Exercise catalogue entries with an `environment` field |
+
+### What a wrap-up looks like (decided, 3 December)
+
+- **After each workout:** a short wrap-up in the coach's voice. It's about how it felt, down to sets and reps: too heavy, too light, this hurts. All of it is recorded through the MCP, and that memory is what makes this smarter than a notebook or a generic app.
+- **No weekly wrap-up.** Week two simply starts with a line on week one.
+- **End of the block:** a short progress story with real numbers, in the coach's voice, a bit like a Notebook LM summary but in text. Marginal gains are hard for semi-elite athletes to see, so the coach tells them what they can't. Blocks can be four weeks or five.
+- **A game plan before each session**, as in rowing: what today is for, before you get in the water.
+- **Keep everything short.** Nobody wants a book.
+
+### Also decided
+
+- **Onboarding is short and gives feedback at once.** Every answer the user gives visibly changes the plan, so they learn that giving information makes it better. No long questionnaire.
+- **The harness drafts exist** in `harness/`: the guide, the server instructions and five coach cards, for Ben to test.
+
+### Still open
+
+1. Text chart now, or a ChatGPT widget or Claude artifact later?
+2. The fourth and fifth named coaches: Jackson and Kobe are drafted as proposals.

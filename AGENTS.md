@@ -54,7 +54,13 @@ From the Superthread pages "Day 24 - ideation" and "Day 24 - brief & plan".
 
 Don't record architecture, design or tech choices here until the team has made them. Decided on 3 December 2026:
 
-- **Name:** Encore. Private use only, not a commercial app.
+- **Name:** Encore40 (was Encore). Private use only, not a commercial app. Aimed at people around 40 who used to train seriously. The "on the decline" angle was dropped: no coach shames anyone, and hard coaches still take injury seriously.
+- **The athlete picks the coach, never the idol.** You can train like Kobe and be coached by Ferguson. The idol only sets the programme.
+- **Blocks of four to five weeks**, one block built at a time, with one week shown. Twelve weeks was too long.
+- **Keep what worked in the ChatGPT trial, cut the length:** an objective (inferred where possible, asked once and gently otherwise), the chosen coach's own thesis (not a generic line), a reasoned focus split, a phased block, and an old against new view whenever the plan changes. Show only those plus this week, and the rest on request. Onboarding is short and every answer visibly changes the plan. See section 14 of `docs/harness-and-personality.md`.
+- **Wrap-ups:** one after each workout, about how it felt (too heavy, too light, hurts), recorded through the MCP. None weekly. A short progress story at the end of a block. A game plan before each session. Keep it all short.
+- **Harness drafts** for testing are in `harness/` (guide, server instructions, five coach cards: Goggins, Ferguson, Jackson, Kobe and a neutral one).
+- **Onboarding is idol first, and treats the user as an athlete, never a beginner:** the skill launches with "I want to launch Encore40" and asks whose prime they would train like. It infers the style from the answer, builds their whole programme around that person in the backend, and shows the legend and week one. Only then does it invite the truth (injuries, age, goal, hours) as a pivot and adjust the programme. No "what's your level" question. See `docs/harness-and-personality.md`, section 13.
 - **Text only:** no voice models for now.
 - **Coaches are real, named people**, each with a short tagline, for example David Goggins ("Toughest man on the planet") and Alex Ferguson (a demanding disciplinarian with deep paternal warmth). The set should cover a breadth of personalities and coaching styles, and the user picks one in onboarding.
 - **Fifth coach:** a neutral one that changes with the user over time.
