@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Encore40 logo and marks</title>
+<style>
+:root{--ink:#0E1012;--graphite:#17191C;--slate:#23262B;--line:#343840;--bone:#F3EFE7;--stone:#B8B3A8;--ash:#8F8E89;--tango:#E5542B}
+*{box-sizing:border-box}body{margin:0;background:var(--ink);color:var(--bone);font:400 15px/1.6 'Inter',system-ui,sans-serif}
+.wrap{max-width:1200px;margin:0 auto;padding:clamp(24px,5vw,72px) clamp(20px,5vw,72px) 96px}
+h1{font:500 clamp(44px,8vw,96px)/1 'Cormorant Garamond',Georgia,serif;margin:8px 0 12px;letter-spacing:-.01em}
+.lab{font:500 11px 'Inter',sans-serif;letter-spacing:.24em;text-transform:uppercase;color:var(--stone);margin:64px 0 20px;padding-top:20px;border-top:1px solid var(--line)}
+.p{color:var(--stone);max-width:620px}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))}
+.tile{display:grid;place-items:center;min-height:240px;padding:40px;border:1px solid var(--line)}
+.tile img{max-width:100%;height:auto;display:block}
+.dark{background:var(--ink)}.graph{background:var(--graphite)}.light{background:var(--bone)}
+.cap{font:400 11px 'IBM Plex Mono',monospace;letter-spacing:.08em;text-transform:uppercase;color:var(--ash);margin:8px 0 0}
+.light+.cap{color:var(--ash)}
+.row{display:flex;gap:32px;align-items:flex-end;flex-wrap:wrap}
+</style></head><body><div class="wrap">
+<div class="lab" style="border:0;margin-top:0;padding:0">Encore40 · Logo and marks · v0.1</div>
+<h1>The marks</h1>
+<p class="p">Four pieces: the wordmark, the stacked lockup, the crest and the app icon. All outlined in Cormorant Garamond, no fonts needed. Tango appears once in each.</p>
+
+<div class="lab">Wordmark · primary</div>
+<div class="grid"><div><div class="tile dark"><img src="encore-xl-wordmark-on-dark.svg" width="420" alt="Encore XL wordmark on Ink"></div><p class="cap">On Ink</p></div>
+<div><div class="tile light"><img src="encore-xl-wordmark-on-light.svg" width="420" alt="Encore XL wordmark on Bone"></div><p class="cap">On Bone</p></div>
+<div><div class="tile graph"><img src="encore-xl-wordmark-bone.svg" width="420" alt="Encore XL wordmark, one colour Bone"></div><p class="cap">One colour, Bone</p></div>
+<div><div class="tile light"><img src="encore-xl-wordmark-ink.svg" width="420" alt="Encore XL wordmark, one colour Ink"></div><p class="cap">One colour, Ink</p></div></div>
+
+<div class="lab">Stacked lockup</div>
+<div class="grid"><div><div class="tile dark"><img src="encore-xl-stacked-on-dark.svg" width="300" alt="Stacked lockup on Ink"></div><p class="cap">On Ink</p></div>
+<div><div class="tile light"><img src="encore-xl-stacked-on-light.svg" width="300" alt="Stacked lockup on Bone"></div><p class="cap">On Bone</p></div></div>
+
+<div class="lab">Crest · the logo mark</div>
+<div class="grid"><div><div class="tile dark"><img src="encore-xl-mark-on-dark.svg" width="240" alt="Crest on Ink"></div><p class="cap">On Ink</p></div>
+<div><div class="tile light"><img src="encore-xl-mark-on-light.svg" width="240" alt="Crest on Bone"></div><p class="cap">On Bone</p></div>
+<div><div class="tile graph"><img src="encore-xl-mark-bone.svg" width="240" alt="Crest, one colour"></div><p class="cap">One colour, Bone</p></div></div>
+
+<div class="lab">App icon and favicon</div>
+<div class="row"><div><img src="app-icon-rounded.svg" width="200" alt="App icon"><p class="cap">1024, rounded preview</p></div>
+<div><img src="app-icon-rounded.svg" width="120" alt="App icon small"><p class="cap">120</p></div>
+<div><img src="app-icon-rounded.svg" width="60" alt="App icon smaller"><p class="cap">60</p></div>
+<div><img src="favicon.svg" width="32" alt="Favicon"><p class="cap">Favicon 32</p></div>
+<div><img src="favicon.svg" width="16" alt="Favicon 16"><p class="cap">16</p></div>
+<div><img src="xl-tango.svg" width="110" alt="XL short mark"><p class="cap">XL short mark</p></div></div>
+
+<div class="lab">Rules</div>
+<div class="grid"><p class="p"><b style="color:var(--bone)">Clear space.</b> The height of the E on every side.</p><p class="p"><b style="color:var(--bone)">Minimum size.</b> Wordmark 16px tall, crest 24px. Below that use the XL short mark.</p><p class="p"><b style="color:var(--bone)">Never.</b> Recolour XL, add effects, stretch, set it over photos, or use pure white or black.</p></div>
+</div></body></html>
