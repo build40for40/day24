@@ -32,9 +32,16 @@ describe("logInjury", () => {
     expect(injury.avoid_exercises).toEqual(["back-squat"]);
   });
 
-  it("dates a past injury logged as healed today when no date is given", async () => {
-    const injury = await withSql((sql) => logInjury(sql, fakeInjury({ status: "healed" }), NOW));
-    expect(injury.healed_on).toBe("2026-12-03");
+  it("leaves a past injury logged as healed undated unless a date is given, even when it's changed later", async () => {
+    const result = await withSql((sql) => {
+      const undated = logInjury(sql, fakeInjury({ status: "healed" }), NOW);
+      const dated = logInjury(sql, fakeInjury({ status: "healed", healed_on: "2019-06-01" }), NOW);
+      return { undated, dated, edited: ok(updateInjury(sql, { injury_id: undated.id, cause: "Fake serving too much" }, LATER)) };
+    });
+    expect(result.undated.healed_on).toBeNull();
+    expect(result.dated.healed_on).toBe("2019-06-01");
+    expect(result.edited.healed_on).toBeNull();
+    expect(renderHealedInjury(result.edited)).toBe('- "Fake left knee" (knee), healed, cause: Fake serving too much.');
   });
 });
 
