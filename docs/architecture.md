@@ -31,7 +31,7 @@ This is not a fix yet. It's a design to test. The risks are listed below.
 ## What to build
 
 1. `open_coach` returns `harness/core.md` and `harness/modes/` with the slots filled from memory (coach card, profile, injuries, block).
-2. A `set_coach` (or part of the profile) stores which coach the user picked. Default is the neutral coach.
+2. A `set_coach` (or part of the profile) stores which coach the user picked. Default is Alex Ferguson.
 3. Every tool result has the shape in `harness/tool-results.md`: `voice`, optional `say`, `data`, `stage`.
 4. The server picks the `say` line from `harness/coaches/fixed-lines.md` when it sees a pain report, an injury conflict or a medical flag. The host shows it exactly, then carries on in voice.
 5. Safety checks run in tool code (injury conflicts, pain, ramp-in week one), not in prose.
