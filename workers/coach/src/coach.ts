@@ -7,6 +7,7 @@ import {
   CONFLICT_STATUSES,
   isCoachError,
   type CoachError,
+  type EditPageInput,
   type ExerciseHit,
   type ExerciseInput,
   type ExerciseQuery,
@@ -24,6 +25,7 @@ import {
   type NoteSummary,
   type NoteVersion,
   type NoteView,
+  type PageSummary,
   type PlanWeekInput,
   type PlanWeekResult,
   type ProfilePatch,
@@ -33,6 +35,9 @@ import {
   type UpdateInjuryInput,
   type UpdateWorkoutInput,
   type WeekView,
+  type WikiCheck,
+  type WikiLogKind,
+  type WikiPage,
   type WorkoutResult,
   type WorkoutScreen,
   type WorkoutView,
@@ -42,10 +47,12 @@ import { listInjuries, logInjury, updateInjury } from "./memory/injuries";
 import { getProfile, remember, saveProfile, seedUserMd, updateAbout } from "./memory/profile";
 import { rebuildRecallIndex, recall, setRecallStrategy } from "./memory/recall";
 import { getNote, listNotes, restoreVersion, versionsOf } from "./memory/vault";
+import * as wiki from "./memory/wiki";
 import { dueReflections, errorCode, nextReflectionAt, reflectDue } from "./reflection";
-import { migrate, RECALL_INDEX_VERSION } from "./schema";
+import { migrate, RECALL_INDEX_VERSION, WIKI_VERSION } from "./schema";
 import { londonDate, weekStartOf } from "./time";
 import * as training from "./training";
+import { lintWikiIfDue } from "./wiki-lint";
 
 const RECENT_IN_BRIEF = 3;
 
@@ -78,14 +85,16 @@ export class UserCoach extends DurableObject<Env> {
     return this.ctx.storage.sql;
   }
 
-  /** Migrates the database the first time this instance is used, gives a new person an empty USER.md and backfills a new recall index. Safe to call from every method. */
+  /** Migrates the database the first time this instance is used, gives a new person an empty USER.md, backfills a new recall index and seeds the wiki. Safe to call from every method. */
   init(): void {
     if (this.ready) return;
     this.ctx.storage.transactionSync(() => {
-      const now = new Date().toISOString();
+      const at = new Date();
+      const now = at.toISOString();
       const from = migrate(this.sql, now);
       if (from === 0) seedUserMd(this.sql, now);
       else if (from < RECALL_INDEX_VERSION) rebuildRecallIndex(this.sql);
+      if (from < WIKI_VERSION) wiki.seedWiki(this.sql, at);
     });
     this.ready = true;
   }
@@ -277,6 +286,44 @@ export class UserCoach extends DurableObject<Env> {
     return this.write((sql) => restoreVersion(sql, id, new Date().toISOString()));
   }
 
+  /** Any note by path, wiki page or not. */
+  readPage(path: string): WikiPage | CoachError {
+    return this.read((sql) => wiki.readPage(sql, path));
+  }
+
+  /** The notes under a path prefix, wiki/ by default. */
+  listPages(prefix?: string): PageSummary[] {
+    return this.read((sql) => wiki.listPages(sql, prefix || wiki.WIKI_PREFIX));
+  }
+
+  searchPages(query: string): Promise<RecallHit[]> {
+    return this.read((sql) => recall(sql, query, this.env.RECALL_STRATEGY, { prefix: wiki.WIKI_PREFIX }));
+  }
+
+  writePage({ path, body }: { path: string; body: string }): { path: string; created: boolean } | CoachError {
+    return this.write((sql) => wiki.writePage(sql, path, body, new Date().toISOString(), wiki.WIKI_ACTOR));
+  }
+
+  editPage(input: EditPageInput): { path: string } | CoachError {
+    return this.write((sql) => wiki.editPage(sql, input, new Date().toISOString(), wiki.WIKI_ACTOR));
+  }
+
+  movePage({ from, to }: { from: string; to: string }): { from: string; to: string; relinked: string[] } | CoachError {
+    return this.write((sql) => wiki.movePage(sql, from, to, new Date().toISOString(), wiki.WIKI_ACTOR));
+  }
+
+  removePage(path: string): { path: string; linked_from: string[] } | CoachError {
+    return this.write((sql) => wiki.removePage(sql, path, new Date().toISOString(), wiki.WIKI_ACTOR));
+  }
+
+  appendLog({ kind, text }: { kind: WikiLogKind; text: string }): { line: string } {
+    return this.write((sql) => wiki.appendLog(sql, kind, text, new Date(), wiki.WIKI_ACTOR));
+  }
+
+  checkWiki(): WikiCheck {
+    return this.read(wiki.checkWiki);
+  }
+
   private async armAlarmIfIdle(): Promise<void> {
     if ((await this.ctx.storage.getAlarm()) === null) await this.setNextAlarm();
   }
@@ -289,7 +336,7 @@ export class UserCoach extends DurableObject<Env> {
     if (at !== null) await this.ctx.storage.setAlarm(Math.max(at, Date.now() + 1_000));
   }
 
-  /** Reflects on what was logged, tidies memory when it's due, then sets the next alarm. It never throws, so Cloudflare never retries it. */
+  /** Reflects on what was logged, tidies memory and the wiki when they're due, then sets the next alarm. It never throws, so Cloudflare never retries it. */
   async alarm(): Promise<void> {
     try {
       this.init();
@@ -304,6 +351,7 @@ export class UserCoach extends DurableObject<Env> {
       const transaction = <T>(fn: () => T): T => this.ctx.storage.transactionSync(fn);
       await reflectDue(this.sql, transaction, client, model, now);
       await consolidateIfDue(this.sql, transaction, client, model, now);
+      await lintWikiIfDue(this.sql, transaction, client, model, now);
     } catch (e) {
       console.error(JSON.stringify({ event: "coach_reflection_failed", stage: "alarm", error: errorCode(e) }));
     }

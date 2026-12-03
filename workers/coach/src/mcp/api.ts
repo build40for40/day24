@@ -3,7 +3,10 @@ import { COACH_API, type ApiName } from "@day24/instructions";
 import { z } from "zod";
 import type { UserCoach } from "../coach";
 import {
+  appendLogInput,
+  checkWikiInput,
   coachError,
+  editPageInput,
   exerciseInput,
   exerciseQuery,
   getExerciseInput,
@@ -11,14 +14,20 @@ import {
   historyQuery,
   injuryInput,
   isCoachError,
+  listPagesInput,
   logSetInput,
   logWorkoutInput,
+  movePageInput,
   planWeekInput,
   profilePatch,
+  readPageInput,
   recallInput,
   rememberInput,
+  removePageInput,
+  searchPagesInput,
   updateInjuryInput,
   updateWorkoutInput,
+  writePageInput,
   type Rpc,
 } from "../contract";
 
@@ -61,6 +70,15 @@ const METHODS: Record<ApiName, Method<z.ZodObject>> = {
   logWorkout: method(logWorkoutInput, (coach, input) => coach.logWorkout(input)),
   logSet: method(logSetInput, (coach, input) => coach.logSet(input)),
   getHistory: method(historyQuery, (coach, query) => coach.getHistory(query)),
+  readPage: method(readPageInput, (coach, { path }) => coach.readPage(path)),
+  listPages: method(listPagesInput, (coach, { prefix }) => coach.listPages(prefix)),
+  searchPages: method(searchPagesInput, (coach, { query }) => coach.searchPages(query)),
+  writePage: method(writePageInput, (coach, input) => coach.writePage(input)),
+  editPage: method(editPageInput, (coach, input) => coach.editPage(input)),
+  movePage: method(movePageInput, (coach, input) => coach.movePage(input)),
+  removePage: method(removePageInput, (coach, { path }) => coach.removePage(path)),
+  appendLog: method(appendLogInput, (coach, input) => coach.appendLog(input)),
+  checkWiki: method(checkWikiInput, (coach) => coach.checkWiki()),
 } as Record<ApiName, Method<z.ZodObject>>;
 
 /**

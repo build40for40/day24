@@ -89,11 +89,12 @@ Details and reasons are in `docs/plan.md`.
 - **Hosts:** MCP at `https://encorexl.build40for40.com/mcp`, REST API at `build40for40.com/day24/api`, Day 24 landing page at `/day24/`, and the install page from `workers/coach/landing` at the MCP host's root and `build40for40.com/encorexl/`.
 - **Database:** one `UserCoach` Durable Object per person with its own SQLite, named by WorkOS user id.
 - **Exercise catalogue:** curated JSON bundled with the Worker, plus a per-person `custom_exercises` table.
-- **Memory:** tools with narrow fields, never free-form writes. Structured tables for what code reasons about (injuries, plans, logs), a markdown vault with versions for what the coach learns (`USER.md`, `MEMORY.md`, session notes).
+- **Memory:** structured tables for what code reasons about (injuries, plans, logs), written through tools with narrow fields. A markdown vault with versions for what the coach learns: `USER.md`, `MEMORY.md` and session notes are written by code only.
+- **Wiki:** Karpathy's LLM wiki pattern. Pages under `wiki/` in the vault are the model's own, written free-form through `coach.writePage` and friends: it creates, rewrites, links, moves and removes them. `wiki/SCHEMA.md` holds the conventions, `wiki/index.md` the catalogue (model-maintained) and `wiki/log.md` an append-only line per change. Code guards the paths, caps sizes and versions every write. A lint on the alarm tidies it every three reflected sessions.
 - **Reflection:** after a logged workout, the Durable Object's alarm runs one Opus call and files lessons into the vault. Optional: without `ANTHROPIC_API_KEY` every tool still works.
 - **One week at a time:** a program holds a goal and a run of weeks, but only the current week has workouts.
 - **Injury safety:** each injury lists patterns and exercises to avoid, and planning and exercise search return warnings against active injuries.
 - **Instructions:** one `instructions/` package holds every tool name, description and the guide, and the Claude skill is generated from it.
-- **Writes:** seven read-only tools, and one `execute` tool that runs a model-written script against a typed `coach.*` API in a Dynamic Worker (the `LOADER` binding) with no network. It replaced the nine write tools.
+- **Writes:** eight read-only tools (`read_wiki` among them), and one `execute` tool that runs a model-written script against a typed `coach.*` API in a Dynamic Worker (the `LOADER` binding) with no network. It replaced the nine write tools.
 - **Workout screen:** `show_workout` draws the next workout as an MCP App in Claude and ChatGPT, then one exercise at a time with targets that adapt to what's logged in the chat. End workout goes through a `screen_*` tool only the screen can call, so the model's tool list stays as it was.
 - **Not in this build:** nutrition, the voice client, video form feedback, importing a large open exercise dataset.

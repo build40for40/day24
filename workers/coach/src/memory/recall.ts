@@ -2,7 +2,7 @@ import type { RecallHit } from "../contract";
 import { deleteSetting, getSetting, saveSetting } from "../settings";
 import { allDocuments } from "./documents";
 import { ftsStrategy, replaceIndex } from "./recall-fts";
-import type { RecallStrategy } from "./recall-strategy";
+import type { RecallScope, RecallStrategy } from "./recall-strategy";
 import { wordsStrategy } from "./recall-words";
 
 export const MAX_RECALL_HITS = 6;
@@ -42,10 +42,10 @@ export function cut(text: string, at = 0): string {
   return [from > 0 && CUT, trimmed.slice(from, to), to < trimmed.length && CUT].filter(Boolean).join("\n");
 }
 
-/** The notes, injuries, programs, weeks and workouts that best match the query, best first, by the strategy this person resolves to. */
-export async function recall(sql: SqlStorage, query: string, configured?: string): Promise<RecallHit[]> {
+/** The notes, injuries, programs, weeks and workouts that best match the query, best first, by the strategy this person resolves to. A scope keeps it to some notes. */
+export async function recall(sql: SqlStorage, query: string, configured?: string, scope?: RecallScope): Promise<RecallHit[]> {
   const strategy = RECALL_STRATEGIES.get(resolveRecallStrategy(sql, configured))!;
-  const hits = await strategy.search(sql, query, MAX_RECALL_HITS);
+  const hits = await strategy.search(sql, query, MAX_RECALL_HITS, scope);
   return hits.slice(0, MAX_RECALL_HITS).map(({ source, ref, text, at }) => ({ source, ref, text: cut(text, at) }));
 }
 
