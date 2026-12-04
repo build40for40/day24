@@ -2,6 +2,7 @@ import { CONFLICT_STATUSES } from "../contract";
 import { addDays, londonDate, londonTime, longDay, shortDay, weekStartOf } from "../time";
 import { listInjuries, renderHealedInjury, renderInjury } from "./injuries";
 import { getProfile, readLessons, renderProfile } from "./profile";
+import { wikiBrief } from "./wiki";
 
 /** Today's workouts, the week at a glance and the last few logged, already rendered by training. */
 export interface BriefTraining {
@@ -10,7 +11,7 @@ export interface BriefTraining {
   recent: string;
 }
 
-export const MAX_BRIEF_CHARS = 16_000;
+export const MAX_BRIEF_CHARS = 20_000;
 const MAX_HEALED = 5;
 const SIGNAL_DAYS = 14;
 const CUT = "\n[cut short]";
@@ -84,7 +85,7 @@ function fit(sections: Section[], max: number): Section[] {
   return fitted;
 }
 
-/** Where the person is now, in the order open_coach gives it: the time, who they are, how to coach them, injuries, training and onboarding. */
+/** Where the person is now, in the order open_coach gives it: the time, who they are, how to coach them, injuries, training, the wiki and onboarding. */
 export function buildBrief(sql: SqlStorage, training: BriefTraining, now: Date): string {
   const today = londonDate(now);
   const profile = getProfile(sql);
@@ -98,6 +99,7 @@ export function buildBrief(sql: SqlStorage, training: BriefTraining, now: Date):
     { heading: "Today", body: or(training.today, "Nothing planned today.") },
     { heading: "This week", body: or(training.week, "No plan for this week yet.") },
     { heading: "Last logged", body: or(training.recent, "Nothing logged yet.") },
+    { heading: "Wiki", body: wikiBrief(sql) },
     {
       heading: "Onboarding",
       body: onboardedOn ? `Done on ${onboardedOn}.` : "Needed: first launch. Follow the Onboarding section of the guide: ask only the one idol question, then build the first block and save it with execute.",

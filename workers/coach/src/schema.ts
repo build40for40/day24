@@ -139,11 +139,26 @@ const migrations: string[] = [
   `
   CREATE VIRTUAL TABLE recall_index USING fts5(source UNINDEXED, key UNINDEXED, ref, text, tokenize = 'porter unicode61 remove_diacritics 2');
   `,
+  // SQLite can't change a CHECK, so files is rebuilt to allow wiki pages. The pages themselves are seeded from JS (seedWiki).
+  `
+  CREATE TABLE files_next (
+    path TEXT PRIMARY KEY,
+    kind TEXT NOT NULL CHECK (kind IN ('user', 'memory', 'session', 'wiki')),
+    frontmatter TEXT NOT NULL DEFAULT '{}',
+    body TEXT NOT NULL DEFAULT '',
+    updated_at TEXT NOT NULL
+  );
+  INSERT INTO files_next (path, kind, frontmatter, body, updated_at) SELECT path, kind, frontmatter, body, updated_at FROM files;
+  DROP TABLE files;
+  ALTER TABLE files_next RENAME TO files;
+  `,
 ];
 
 export const SCHEMA_VERSION = migrations.length;
 /** The version that added recall_index: a database that started below it needs the index backfilled. */
 export const RECALL_INDEX_VERSION = 2;
+/** The version that allowed wiki pages: a database that started below it needs them seeded. */
+export const WIKI_VERSION = 3;
 
 /** Applies pending migrations, up to `to`, and returns the version the database started at. */
 export function migrate(sql: SqlStorage, now: string, to = migrations.length): number {

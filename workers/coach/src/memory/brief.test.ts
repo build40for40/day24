@@ -4,21 +4,24 @@ import { buildBrief, MAX_BRIEF_CHARS, type BriefTraining } from "./brief";
 import { logInjury } from "./injuries";
 import { remember, saveProfile, seedUserMd, updateAbout } from "./profile";
 import { writeFile } from "./vault";
+import { wikiBrief } from "./wiki";
 
 const NOW = new Date("2026-12-03T14:05:00Z");
 const T = NOW.toISOString();
 const NO_TRAINING: BriefTraining = { today: "", week: "", recent: "" };
 
-const HEADINGS = ["### Now", "### Profile", "### Lessons (how to coach them)", "### Injuries", "### Today", "### This week", "### Last logged", "### Onboarding"];
+const HEADINGS = ["### Now", "### Profile", "### Lessons (how to coach them)", "### Injuries", "### Today", "### This week", "### Last logged", "### Wiki", "### Onboarding"];
 
 const section = (brief: string, heading: string) => brief.split(`### ${heading}\n\n`)[1]?.split("\n\n### ")[0];
 
 describe("buildBrief", () => {
   it("gives a new person the time, empty sections and asks for onboarding", async () => {
-    const brief = await withSql((sql) => {
+    const { brief, wiki } = await withSql((sql) => {
       seedUserMd(sql, T);
-      return buildBrief(sql, NO_TRAINING, NOW);
+      return { brief: buildBrief(sql, NO_TRAINING, NOW), wiki: wikiBrief(sql) };
     });
+    expect(wiki).toMatch(/^How it's laid out \(wiki\/SCHEMA\.md\):\n\n#### Wiki schema\n/);
+    expect(wiki).toContain("What's in it (wiki/index.md):\n\n#### Wiki index\n");
     expect(brief).toBe(
       [
         "### Now\n\nIt's 14:05 on Thursday 3 December 2026, UK time. This week runs Monday 30 November to Sunday 6 December (week_start 2026-11-30).",
@@ -28,6 +31,7 @@ describe("buildBrief", () => {
         "### Today\n\nNothing planned today.",
         "### This week\n\nNo plan for this week yet.",
         "### Last logged\n\nNothing logged yet.",
+        `### Wiki\n\n${wiki}`,
         "### Onboarding\n\nNeeded: first launch. Follow the Onboarding section of the guide: ask only the one idol question, then build the first block and save it with execute.",
       ].join("\n\n"),
     );

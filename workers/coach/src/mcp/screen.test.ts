@@ -64,7 +64,7 @@ describe("the workout screen", () => {
     const { resources } = await rpc(token, "resources/list");
     expect(resources).toContainEqual(expect.objectContaining({ uri: SCREEN_URI, mimeType: "text/html;profile=mcp-app" }));
     const { contents } = await rpc(token, "resources/read", { uri: SCREEN_URI });
-    expect(contents).toEqual([{ uri: SCREEN_URI, mimeType: "text/html;profile=mcp-app", text: expect.stringContaining("<script>"), _meta: { ui: { prefersBorder: true } } }]);
+    expect(contents).toEqual([{ uri: SCREEN_URI, mimeType: "text/html;profile=mcp-app", text: expect.stringContaining("<script>"), _meta: { ui: { prefersBorder: true, preferredDisplayMode: "fullscreen" } } }]);
     expect(contents[0].text).not.toMatch(/<script src=|<link /);
 
     const { tools } = await rpc(token, "tools/list");
@@ -74,25 +74,49 @@ describe("the workout screen", () => {
     expect(meta("get_week")).toBeUndefined();
   });
 
-  it("opens on today with the whole week and the injury flags, and on any other day it's given", async () => {
+  it("opens on the next workout to do, across weeks, skipping rest days", async () => {
     const token = await signInToMcp(fakeUser(), workos);
-    expect((await callTool(token, "show_workout")).text).toBe(`The workout screen is open on today, ${today()}. Nothing is planned that week yet.`);
-    const ids = await planToday(token);
+    expect((await callTool(token, "show_workout")).text).toBe("The workout screen is open. Nothing is planned from today on, so it asks them to get a plan from you.");
+    const nextMonday = addDays(weekStartOf(today()), 7);
+    const tuesday = addDays(nextMonday, 1);
+    const { id } = await execute(token, `async () => {
+      const { week } = await coach.planWeek({ program_title: "Fake program", week_start: "${nextMonday}", workouts: [
+        { date: "${nextMonday}", kind: "rest", title: "Fake rest" },
+        { date: "${tuesday}", kind: "tennis", title: "Fake hitting" },
+      ] });
+      return { id: week.workouts.find((w) => w.kind === "tennis").id };
+    }`);
 
     const shown = await callTool(token, "show_workout");
-    expect(shown.text).toContain(`The workout screen is open on today, ${today()}:`);
-    expect(shown.text).toContain(`${ids.legs} · gym · Fake lower body · planned`);
-    expect(shown.data).toMatchObject({
-      today: today(),
-      date: today(),
-      week_start: weekStartOf(today()),
-      week: { focus: "Fake focus", workouts: expect.arrayContaining([expect.objectContaining({ id: ids.legs }), expect.objectContaining({ id: ids.mobility })]) },
-      injuries: [{ title: "Fake left knee", status: "active", areas: ["knee"], side: "left" }],
-    });
-    expect(shown.data.warnings.map((warning: { item_id: string }) => warning.item_id)).toContain(ids.squat);
+    expect(shown.text).toContain(`The workout screen is open on the next workout, ${tuesday}:`);
+    expect(shown.data).toMatchObject({ today: today(), date: today(), next: { in_progress: false, workout: { id, title: "Fake hitting" }, targets: [] } });
+    expect((await callTool(token, "show_workout", { date: addDays(nextMonday, 2) })).data).toMatchObject({ week_start: nextMonday, next: null });
+  });
 
-    const nextWeek = addDays(weekStartOf(today()), 8);
-    expect((await callTool(token, "show_workout", { date: nextWeek })).data).toMatchObject({ date: nextWeek, week_start: addDays(weekStartOf(today()), 7), week: null });
+  it("adapts each exercise's next set to what's logged, and moves on once the workout is finished", async () => {
+    const token = await signInToMcp(fakeUser(), workos);
+    const { legs, squat, split } = await planToday(token);
+    const shown = (await callTool(token, "show_workout")).data;
+    expect(shown).toMatchObject({
+      week: { focus: "Fake focus" },
+      injuries: [{ title: "Fake left knee", status: "active", areas: ["knee"], side: "left" }],
+      next: { in_progress: false, workout: { id: legs }, targets: [{ item_id: squat, set_number: 1, sets: 2, load_kg: 60, rest_s: 120, why: null }, { item_id: split, set_number: 1 }] },
+    });
+    expect(shown.next.warnings.map((warning: { item_id: string }) => warning.item_id)).toContain(squat);
+    expect(shown.next.guides).toEqual([
+      { slug: "back-squat", overview: expect.any(String), cues: expect.any(Array) },
+      { slug: "spanish-squat", overview: expect.any(String), cues: expect.any(Array) },
+    ]);
+
+    await execute(token, `async () => coach.logSet({ item_id: "${squat}", reps: 5, load_kg: 60, rpe: 6 })`);
+    const underWay = await callTool(token, "show_workout");
+    expect(underWay.data.next).toMatchObject({ in_progress: true, workout: { id: legs }, targets: [{ item_id: squat, done: 1, set_number: 2, load_kg: 62.5 }, { item_id: split, done: 0 }] });
+    expect(underWay.text).toContain(`The workout screen is open on the workout under way, today, ${today()}:`);
+    expect(underWay.text).toContain("Back squat, set 2 of 2: 5 × 62.5 kg. Last set felt easy (RPE 6), so 2.5 kg more.");
+
+    const finished = await tap(token, SCREEN_TOOL_NAMES.finishWorkout, { workout_id: legs, minutes: 35 });
+    expect(finished.next?.workout.id).not.toBe(legs);
+    expect((await callTool(token, "get_week")).text).toContain(`${legs} · gym · Fake lower body · done · 35 min`);
   });
 
   it("logs and undoes sets, then finishes the workout, all visible to get_week and get_history", async () => {

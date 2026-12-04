@@ -3,7 +3,8 @@ import { env } from "cloudflare:workers";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { UserCoach } from "./coach";
 import { isCoachError } from "./contract";
-import { migrate, SCHEMA_VERSION } from "./schema";
+import { migrate, SCHEMA_VERSION, WIKI_VERSION } from "./schema";
+import { addDays, londonDate } from "./time";
 import { callMcp, coachFor, fakeReflection, fakeUser, jsonReply, mockClaude, mockWorkos, signInToMcp } from "./testing";
 
 const inCoach = <T>(sub: string, fn: (coach: UserCoach, sql: SqlStorage) => T | Promise<T>) => runInDurableObject(coachFor(sub), (coach: UserCoach, state) => fn(coach, state.storage.sql));
@@ -74,6 +75,18 @@ describe("UserCoach", () => {
     const hits = await coachFor(sub).recall("padel");
     expect(hits.map((hit) => hit.source).sort()).toEqual(["injury", "note", "program", "week", "workout"]);
     expect(await inCoach(sub, (_, sql) => sql.exec<{ version: number }>("SELECT MAX(version) AS version FROM schema_migrations").one().version)).toBe(SCHEMA_VERSION);
+  });
+
+  it("seeds the wiki for a person from before it, keeping their notes", async () => {
+    const sub = fakeUser();
+    await inCoach(sub, (_, sql) => {
+      migrate(sql, "2026-11-20T10:00:00.000Z", WIKI_VERSION - 1);
+      sql.exec("INSERT INTO files (path, kind, body, updated_at) VALUES ('USER.md', 'user', 'Fake Alice plays fake tennis.', '2026-11-20T10:00:00.000Z')");
+    });
+    const coach = coachFor(sub);
+    expect((await coach.listPages()).map((page) => page.path)).toEqual(["wiki/SCHEMA.md", "wiki/index.md", "wiki/log.md"]);
+    expect(await coach.getNote("USER.md")).toMatchObject({ kind: "user", body: "Fake Alice plays fake tennis." });
+    expect(await coach.writePage({ path: "wiki/fake.md", body: "# Fake\n" })).toEqual({ path: "wiki/fake.md", created: true });
   });
 
   it("swaps a person's recall strategy at once, and back to the Worker's", async () => {
@@ -162,6 +175,19 @@ describe("reflection on the alarm", () => {
     expect(first.learned).toHaveLength(2);
     const brief = await callTool(token, "open_coach");
     expect(brief.split(LESSON)).toHaveLength(2);
+  });
+
+  it("lints the wiki after enough sessions, filing what they taught", async () => {
+    const sub = fakeUser();
+    for (const ago of [3, 2, 1]) await coachFor(sub).logWorkout({ kind: "tennis", title: `Fake hitting ${ago}`, date: addDays(londonDate(new Date()), -ago), rpe: 6 });
+    await makeDue(sub);
+    const lint = { summary: "Fake: filed the hitting", moves: [], writes: [{ path: "wiki/tennis/fake-hitting.md", body: "# Fake hitting\n\nThree fake sessions.\n" }], removes: [] };
+    const claude = mockClaude(jsonReply(fakeReflection), jsonReply(fakeReflection), jsonReply(fakeReflection), jsonReply(lint));
+    await runDurableObjectAlarm(coachFor(sub));
+    expect(claude.requests).toHaveLength(4);
+    expect(claude.requests[3].messages[0].content).toContain('<session path="sessions/');
+    expect(await coachFor(sub).readPage("wiki/tennis/fake-hitting.md")).toMatchObject({ summary: "Three fake sessions." });
+    expect((await coachFor(sub).listVersions("wiki/tennis/fake-hitting.md")).map((v) => v.actor)).toEqual(["lint"]);
   });
 
   it("records a refusal and doesn't try it again", async () => {

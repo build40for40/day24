@@ -9,6 +9,7 @@ import {
   GET_HISTORY_TOOL,
   GET_WEEK_TOOL,
   OPEN_COACH_TOOL,
+  READ_WIKI_TOOL,
   RECALL_TOOL,
   SEARCH_EXERCISES_TOOL,
   SERVER_INSTRUCTIONS,
@@ -17,8 +18,9 @@ import {
   type CoachTool,
 } from "@day24/instructions";
 import { renderExercise, renderExerciseHits } from "../catalog";
-import { coachError, exerciseQuery, getExerciseInput, getWeekInput, historyQuery, isCoachError, recallInput, type CoachError } from "../contract";
+import { coachError, exerciseQuery, getExerciseInput, getWeekInput, historyQuery, isCoachError, readWikiInput, recallInput, type CoachError } from "../contract";
 import { renderRecall } from "../memory/recall";
+import { renderPage, renderPageList, WIKI_PREFIX } from "../memory/wiki";
 import { renderHistory, renderWeek } from "../training";
 import { API_TYPES, describedInputs, executeInput, hasFilter, runScript, type Coach, type ScriptRun } from "./api";
 import { registerScreen } from "./screen";
@@ -143,6 +145,16 @@ export function createCoachServer(): McpServer {
   register(server, GET_HISTORY_TOOL, historyQuery, async (coach, query) => {
     const history = await coach.getHistory(query);
     return isCoachError(history) ? history : reply(renderHistory(history), history);
+  });
+
+  register(server, READ_WIKI_TOOL, readWikiInput, async (coach, { path }) => {
+    if (path?.endsWith(".md")) {
+      const page = await coach.readPage(path);
+      return isCoachError(page) ? page : reply(renderPage(page), { page });
+    }
+    const prefix = path ? `${path.replace(/\/+$/, "")}/` : WIKI_PREFIX;
+    const pages = await coach.listPages(prefix);
+    return reply(renderPageList(prefix, pages), { prefix, pages });
   });
 
   registerExecute(server);

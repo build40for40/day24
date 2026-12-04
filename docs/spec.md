@@ -11,8 +11,8 @@ web or phone ─ WorkOS access token ─▶ build40for40.com/day24/api/* ─▶ 
                                    UserCoach (coach.ts): thin RPC methods, one SQLite per person
                                      ├─ catalog/   bundled exercises + custom_exercises, search, injury conflicts
                                      ├─ training.ts programs, weeks, workouts, items, set logs, history
-                                     ├─ memory/    USER.md, MEMORY.md, sessions/, injuries, recall and its index, the brief
-                                     └─ alarm() ─▶ reflection.ts (Opus) ─▶ vault, then consolidation.ts
+                                     ├─ memory/    USER.md, MEMORY.md, sessions/, wiki/, injuries, recall and its index, the brief
+                                     └─ alarm() ─▶ reflection.ts (Opus) ─▶ vault, then consolidation.ts, then wiki-lint.ts
 ```
 
 | Thing | Value |
@@ -32,22 +32,22 @@ web or phone ─ WorkOS access token ─▶ build40for40.com/day24/api/* ─▶ 
 Request handling, as Dumpling's `index.ts`:
 
 - `OAuthProvider` with `apiRoute: MCP_RESOURCE`, `apiHandler: mcpHandler`, `authorizeEndpoint: "/authorize"`, `tokenEndpoint: "/token"`, `clientRegistrationEndpoint: "/register"`, `clientIdMetadataDocumentEnabled: true`, `resourceMetadata: { resource: MCP_RESOURCE }`. The root `/.well-known/oauth-protected-resource` on the MCP host is rewritten to `/.well-known/oauth-protected-resource/mcp`.
-- `defaultHandler`: `signIn()` (only `/authorize` and `/callback` on the MCP origin), else the REST `api.fetch`. The REST API answers any host whose path starts with `BASE_PATH = "/day24/api"`, so `https://encorexl.build40for40.com/day24/api/...` works too. Anything else is `404 not_found`.
+- `defaultHandler`: `signIn()` (only `/authorize`, `/callback`, `/account` and `/switch-account` on the MCP origin), else the REST `api.fetch`. The REST API answers any host whose path starts with `BASE_PATH = "/day24/api"`, so `https://encorexl.build40for40.com/day24/api/...` works too. Anything else is `404 not_found`.
 - Consent page copy says "Coach" where Dumpling says "Dumpling" (see open questions). Token props are `{ sub, client? }`.
 - MCP is stateless: `createMcpHandler(createCoachServer, { route: "/mcp", allowedHostnames: ["encorexl.build40for40.com"] })`, a new `McpServer` per request.
 
-Logs are JSON lines with ids, counts and timings only, never what anyone said or what's in memory: `coach_tool` `{tool, ms, calls?, error?}`, `mcp_sign_in` `{client_id}`, `coach_reflection`, `coach_reflection_failed`, `coach_reflection_skipped`, `coach_consolidation`, `coach_consolidation_failed`.
+Logs are JSON lines with ids, counts and timings only, never what anyone said or what's in memory: `coach_tool` `{tool, ms, calls?, error?}`, `mcp_sign_in` `{client_id}`, `coach_reflection`, `coach_reflection_failed`, `coach_reflection_skipped`, `coach_consolidation`, `coach_consolidation_failed`, `coach_wiki_lint` `{moved, written, removed, skipped, total_ms, usage}`, `coach_wiki_lint_failed` `{error, total_ms}`.
 
 ## 2. SQLite schema
 
-`schema.ts` keeps Dumpling's `migrate(sql, now, to?): number` (append-only list, `schema_migrations` created outside the list, `to` only for tests). `init()` runs it in `transactionSync` and, when it started at version 0, seeds `USER.md` with frontmatter `{}` and an empty body, actor `seed`. When it started at 1, the same transaction backfills the recall index (`rebuildRecallIndex`). No demo data.
+`schema.ts` keeps Dumpling's `migrate(sql, now, to?): number` (append-only list, `schema_migrations` created outside the list, `to` only for tests). `init()` runs it in `transactionSync` and, when it started at version 0, seeds `USER.md` with frontmatter `{}` and an empty body, actor `seed`. When it started at 1, the same transaction backfills the recall index (`rebuildRecallIndex`). When it started below 3 (new people included), it seeds the wiki (`seedWiki`): `wiki/SCHEMA.md`, `wiki/index.md` and `wiki/log.md`, actor `seed`. No demo data.
 
 Conventions: ids are `<prefix>_<10 chars of [a-z0-9]>` from `newId()` in `ids.ts` (`pg` program, `wk` workout, `it` item, `st` set, `in` injury). Dates are `YYYY-MM-DD` in Europe/London. Timestamps are ISO UTC (`new Date().toISOString()`). Weeks start on Monday and are keyed by that date. JSON arrays are stored as TEXT. Don't rely on `ON DELETE CASCADE`: code deletes children itself.
 
 ```sql
 CREATE TABLE files (
   path TEXT PRIMARY KEY,
-  kind TEXT NOT NULL CHECK (kind IN ('user', 'memory', 'session')),
+  kind TEXT NOT NULL CHECK (kind IN ('user', 'memory', 'session', 'wiki')),   -- 'wiki' from migration 3
   frontmatter TEXT NOT NULL DEFAULT '{}',
   body TEXT NOT NULL DEFAULT '',
   updated_at TEXT NOT NULL
@@ -59,13 +59,13 @@ CREATE TABLE file_versions (
   kind TEXT NOT NULL,
   frontmatter TEXT NOT NULL,
   body TEXT NOT NULL,
-  actor TEXT NOT NULL,            -- seed | user | mcp | session:<workout id> | consolidation | restore:<version id>
+  actor TEXT NOT NULL,            -- seed | user | mcp | session:<workout id> | consolidation | restore:<version id> | wiki | lint
   at TEXT NOT NULL
 );
 CREATE INDEX file_versions_path ON file_versions (path, id);
 CREATE TABLE links (src TEXT NOT NULL, dst TEXT NOT NULL, kind TEXT NOT NULL, PRIMARY KEY (src, dst, kind));
 CREATE INDEX links_dst ON links (dst);
-CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);   -- consolidated_at, recall_strategy
+CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);   -- consolidated_at, recall_strategy, wiki_linted_at
 
 CREATE TABLE injuries (
   id TEXT PRIMARY KEY,
@@ -186,6 +186,8 @@ Migration 2 adds the recall index, one row per searchable document, keyed by `so
 CREATE VIRTUAL TABLE recall_index USING fts5(source UNINDEXED, key UNINDEXED, ref, text, tokenize = 'porter unicode61 remove_diacritics 2');
 ```
 
+Migration 3 rebuilds `files` (SQLite can't change a `CHECK`) so its `kind` allows `wiki`: it creates `files_next` with the new check, copies every row, drops `files` and renames `files_next`. Nothing else changes.
+
 A workout is unreflected when `reflect_after IS NOT NULL AND reflected_at IS NULL AND reflection_error IS NULL`.
 
 ## 3. Exercises and closed vocabularies
@@ -279,6 +281,7 @@ A logged set: `reps` (int 0 to 999), `load_kg`, `duration_s`, `distance_m`, `rpe
 | --- | --- | --- | --- |
 | `USER.md` (kind `user`) | the `Profile` (section 9) | their own text, then `## Learned` | `coach.saveProfile`, `PATCH /me` (profile and about), `coach.remember` and reflection (Learned) |
 | `MEMORY.md` (kind `memory`) | `{}` | `# Memory`, then `## Lessons` | reflection and consolidation only; created on the first lesson |
+| `wiki/SCHEMA.md`, `wiki/index.md`, `wiki/log.md` and any `wiki/**/*.md` (kind `wiki`) | `{}` | markdown the model writes: `# Title`, a one-line summary, then the page | the model through `coach.*` (actor `wiki`), the lint (actor `lint`), `seed` |
 | `sessions/<date>-<workout id>.md` (kind `session`) | `{ workout_id, date, kind, title, status, injury_signals: string[] }` | `# <title>, <Thursday 3 December 2026>`, the summary, `## Done` (the rendered log), `## Learned about them`, `## Lessons`, `## Injury signals` (empty sections left out) | reflection |
 
 Learned lines carry their source so they can be traced and rerun idempotently:
@@ -287,18 +290,29 @@ Learned lines carry their source so they can be traced and rerun idempotently:
 - Reflection: `- <fact> ([[sessions/2026-12-03-wk_abc123defg]])`. A rerun replaces that session's lines (Dumpling's `sessionEntries`).
 - Consolidation rewrites the lists without tags. `entryText` strips `- `, a trailing ` ([[...]])` and a trailing ` (remembered YYYY-MM-DD)`.
 
+**The wiki** follows Karpathy's LLM wiki: the typed tables and session notes are the raw layer the model never edits, the pages under `wiki/` are the model's own, and `wiki/SCHEMA.md` holds the conventions. There are no collections and no validation of a page's shape: structure is only paths, `[[wikilinks]]`, the index and the schema page. `memory/wiki.ts` guards every change in code:
+
+- **Paths:** writes, edits, moves and removes take only `WIKI_PATH`, `^wiki/(?:[A-Za-z0-9][A-Za-z0-9_-]*/){0,4}[A-Za-z0-9][A-Za-z0-9_-]*\.md$`, at most 120 characters. No `..`, no leading `/`, `.md` only. Anything else is `invalid_input`, so `USER.md`, `MEMORY.md` and `sessions/` can't be touched. Reads (`readPage`, `listPages`, `read_wiki`) take any note, so the coach can read session notes to file from.
+- **Special pages:** `wiki/log.md` can't be written, edited, moved or removed (`page_protected`): only `coach.appendLog` adds to it, one line `## [YYYY-MM-DD] <kind> | <text>` (London date, text on one line, kind `ingest`, `query`, `reorganise` or `lint`), keeping the newest 300. `wiki/SCHEMA.md` and `wiki/index.md` can be rewritten but not moved or removed.
+- **Limits:** a page is at most 20,000 characters (`MAX_PAGE_CHARS`, after trailing space is trimmed and one newline added), and the wiki at most 200 pages (`wiki_full` on a new one).
+- **Versions:** every change goes through `writeFile` or `deleteFile`, so each is a version by `wiki` or `lint`, and `POST /versions/:id/restore` puts any page back. A move (`moveFile`) re-keys the page's versions to the new path, so its whole history stays restorable there, then writes it as `created`; `rewriteLinks` points every wiki page's links to the old path at the new one (heading and label kept), each as a new version, the log included.
+- **Edits:** `editPage` replaces one exact piece of text, which must be on the page once (`invalid_input` naming how many times otherwise). `$` in the replacement is literal.
+- **The index is the model's to keep.** Code never rewrites it. `checkWiki` reports `orphans` (pages no wiki page links to except the index, the schema and the log), `unindexed` (pages other than the index that it doesn't link to) and `broken_links` (links to notes that don't exist, from any page but the schema, which holds examples, and the log, which names removed pages). `renderCheck` turns that into one `Needs tidying: ...` line, or `""`.
+
 `onboarding_needed` is `profile.onboarded_at === null`. `saveProfile` sets `onboarded_at` the first time the merged profile has at least one goal, `days_per_week` and `session_minutes`.
 
 **Recall** searches one corpus of documents, `allDocuments` in `memory/documents.ts`, each built once by its own module: every vault note (ref = path, text = body), every injury (ref `injury in_x: <title>`, text = all its fields), every program (ref `program pg_x: <title>`, text = goal and dates), every week with a focus (ref `week of <Monday>`, text `Focus: ...`), and every workout with notes, feedback, set notes or item notes (ref `workout wk_x, <date> <title>`, text = title, notes, feedback, then set and item notes with exercise names). Queries are cut to words of 3+ letters or digits, up to 8.
 
-How it searches is a `RecallStrategy` (`search(sql, query, limit)`, sync or async, returning hits with a `score`, best first, named by `source` and `ref`), picked from a registry on every call: the person's `settings.recall_strategy`, else the `RECALL_STRATEGY` var, else `fts`. A name that isn't registered is skipped. `UserCoach.setRecallStrategy(name | null)` sets or clears the person's own; there's no tool or route for it.
+Wiki pages are notes, so recall finds them like any other. `coach.searchPages` runs the same strategy with a `RecallScope` of `{ prefix: "wiki/" }`, which keeps it to notes whose path starts with the prefix (`fts` filters in SQL, `words` before scoring).
+
+How it searches is a `RecallStrategy` (`search(sql, query, limit, scope?)`, sync or async, returning hits with a `score`, best first, named by `source` and `ref`), picked from a registry on every call: the person's `settings.recall_strategy`, else the `RECALL_STRATEGY` var, else `fts`. A name that isn't registered is skipped. `UserCoach.setRecallStrategy(name | null)` sets or clears the person's own; there's no tool or route for it.
 
 - `fts` (default): FTS5 over `recall_index` with porter stemming and accents folded. Each word is quoted and the words are ORed, so nothing typed is FTS5 syntax and one word is enough. Ranked by `bm25` with the ref weighted twice the text.
 - `words`: Dumpling's plain word matching over `allDocuments`, score = words found anywhere (substrings, no stemming). Needs no index.
 
-Every write keeps `recall_index` in step inside its own transaction, whichever strategy is active: `writeFile` and `deleteFile`, the injury upsert, and in `training.ts` every function that changes a program, week, workout, item or set reindexes that row (`reindexWorkout` and friends), deletes and re-plans included. Returns the best 6, each cut to 1,000 characters with `[cut short]` at each cut end, centred on the first match when the strategy knows where it is (`fts` does). Nothing found: `Nothing in their memory matches that.`
+Every write keeps `recall_index` in step inside its own transaction, whichever strategy is active: `writeFile`, `deleteFile` and `moveFile`, the injury upsert, and in `training.ts` every function that changes a program, week, workout, item or set reindexes that row (`reindexWorkout` and friends), deletes and re-plans included. Returns the best 6, each cut to 1,000 characters with `[cut short]` at each cut end, centred on the first match when the strategy knows where it is (`fts` does). Nothing found: `Nothing in their memory matches that.`
 
-**The brief** `open_coach` returns is `openCoachText(buildBrief(...))`: the guide, then `## Where they are now`, then these `### ` sections in this order. The whole brief is capped at 16,000 characters.
+**The brief** `open_coach` returns is `openCoachText(buildBrief(...))`: the guide, then `## Where they are now`, then these `### ` sections in this order. The whole brief is capped at 20,000 characters.
 
 1. **Now**: `It's 14:05 on Thursday 3 December 2026, UK time. This week runs Monday 30 November to Sunday 6 December (week_start 2026-11-30).`
 2. **Profile**: one line per set field (`Goals:`, `Sports:`, `Level:`, `Experience:`, `Days a week:`, `Session length: 60 min`, `Preferred days:`, `Equipment:`, `Inspiration:`), then `About them, in their words:` (cut at 2,000 characters), then `Learned:` lines (newest 40). `Nothing yet.` when empty.
@@ -307,7 +321,8 @@ Every write keeps `recall_index` in step inside its own transaction, whichever s
 5. **Today**: every workout dated today, rendered in full by `renderWorkout`, or `Nothing planned today.`
 6. **This week**: `renderWeekGlance`: program and focus, then one `renderWorkoutLine` per workout, or `No plan for this week yet.`
 7. **Last logged**: the three most recent done or skipped workouts by date, one `renderWorkoutLine` each with RPE, pain and feedback cut at 200 characters, or `Nothing logged yet.`
-8. **Onboarding**: `Needed: ask the onboarding questions from the guide, then save them with execute (coach.saveProfile and coach.logInjury), before planning.` or `Done on 2026-12-03.`
+8. **Wiki**: `wikiBrief`: `How it's laid out (wiki/SCHEMA.md):` then the schema (cut at 4,000 characters), `What's in it (wiki/index.md):` then the index (cut at 6,000), each with its headings pushed down three levels so they sit under the brief's own, then `renderCheck(checkWiki(sql))` when there's anything to tidy.
+9. **Onboarding**: `Needed: ask the onboarding questions from the guide, then save them with execute (coach.saveProfile and coach.logInjury), before planning.` or `Done on 2026-12-03.`
 
 ## 6. Injury safety
 
@@ -347,7 +362,7 @@ export interface InjuryWarning {
 
 ## 7. MCP tools
 
-Seven read-only tools return compact readable text with ids for the chat. All but `open_coach` also return the same data as JSON in `structuredContent`, for a page that calls them, like a Claude artifact through the `mcp` capability: `recall` `{ hits }`, `search_exercises` `{ exercises }`, `get_exercise` `{ exercise, warnings }`, `get_week` `{ week_start, today, week }`, `show_workout` the `WorkoutScreen` and `get_history` the `History`. The workout screen saves through its own app-only tools (below). Every write the model makes goes through one more tool, `execute`, which runs a short script the model writes against the `coach.*` API. A `CoachError` from a read tool comes back as `{ content: [text(error.message)], isError: true }`. Input schemas are the zod schemas in `contract.ts` (section 9); each top-level field gets `.describe(tool.inputs[field])` from `@day24/instructions`. Annotations:
+Eight read-only tools return compact readable text with ids for the chat. All but `open_coach` also return the same data as JSON in `structuredContent`, for a page that calls them, like a Claude artifact through the `mcp` capability: `recall` `{ hits }`, `search_exercises` `{ exercises }`, `get_exercise` `{ exercise, warnings }`, `get_week` `{ week_start, today, week }`, `show_workout` the `WorkoutScreen`, `get_history` the `History` and `read_wiki` `{ page }` or `{ prefix, pages }`. The workout screen saves through its own app-only tools (below). Every write the model makes goes through one more tool, `execute`, which runs a short script the model writes against the `coach.*` API. A `CoachError` from a read tool comes back as `{ content: [text(error.message)], isError: true }`. Input schemas are the zod schemas in `contract.ts` (section 9); each top-level field gets `.describe(tool.inputs[field])` from `@day24/instructions`. Annotations:
 
 | Name | readOnlyHint | destructiveHint | idempotentHint | openWorldHint |
 | --- | --- | --- | --- | --- |
@@ -361,8 +376,9 @@ Seven read-only tools return compact readable text with ids for the chat. All bu
 | `search_exercises` | Find exercises | Searches the exercise library and their own exercises by words and filters, flagging anything an injury rules out. | `exerciseQuery` | read |
 | `get_exercise` | Get an exercise | One exercise in full: how to do it, cues, substitutes and any injury warnings. | `getExerciseInput` | read |
 | `get_week` | Show a week | Shows this week's plan, or another week's, with every workout and what was logged. | `getWeekInput` | read |
-| `show_workout` | Show the workout screen | Shows today's workout, or another day's, as a screen they tap through: the week, every block and set, ticking sets off, finishing or skipping. | `showWorkoutInput` | read |
+| `show_workout` | Show the workout screen | Opens the next workout on a screen: today's if it isn't finished, otherwise the next planned one. Start steps through one exercise at a time, with a rest timer and targets that adapt to what's logged. They still log by telling you in chat, and the screen follows. | `showWorkoutInput` | read |
 | `get_history` | Show history | Past performance for one exercise, or logged workouts over a date range. | `historyQuery` | read |
+| `read_wiki` | Read their wiki | Reads a page of the coach's wiki about them by path, or lists a folder's pages. Start with wiki/index.md. | `readWikiInput` `{ path? }` | read |
 | `execute` | Save to the coach | Runs a short JavaScript function against the coach.* API: every save and change goes through here. Chain several steps in one call, like searching exercises, planning the week and reading back the ids. | `{ code }` | script |
 
 What each read tool returns (renderers in brackets) and its errors:
@@ -374,14 +390,17 @@ What each read tool returns (renderers in brackets) and its errors:
 | `search_exercises` | `renderExerciseHits`: `- <slug> · <name> · <modality>, <pattern> · <equipment>` per hit, warnings indented under it, `(custom)` on their own. `No exercises match. Try fewer words or filters.` | `invalid_input` when no query and no filter |
 | `get_exercise` | `renderExercise`: name, slug, source, modality, pattern, muscles, equipment, load kind, metrics, difficulty, overview, numbered steps, cues, substitutes (slug and name), trains, then `renderWarnings` | `exercise_not_found` |
 | `get_week` | `renderWeek`, or `No plan for the week of Mon 7 Dec yet.` | none |
-| `show_workout` | `renderScreen`: `The workout screen is open on today, 2026-12-03:` then `renderWorkout` for each workout that day, or a line saying nothing is planned that day or week. `structuredContent` is the `WorkoutScreen` | none |
+| `show_workout` | `renderScreen`: `The workout screen is open on the next workout, today, 2026-12-03:` (or `the workout under way`), `renderWorkout` for it, then each exercise's next set and why it moved, or a line saying nothing is planned from that day on. `structuredContent` is the `WorkoutScreen` | none |
 | `get_history` | `renderHistory` | `exercise_not_found` |
+| `read_wiki` | a `path` ending `.md`: `renderPage` (`<path>, updated <date>`, `Linked from: ...` when anything does, then the body). Otherwise the folder (`path` with one trailing `/`, or `wiki/` without one): `renderPageList`, `- <path>: <title>. <summary>` per note, or `No pages under <prefix>.` | `page_not_found` |
 
 ### The workout screen
 
-`show_workout` carries `_meta: { ui: { resourceUri: "ui://coach/workout.html" }, "ui/resourceUri": "ui://coach/workout.html" }`, the MCP Apps link to its screen. The server lists that resource, and `resources/read` returns one self-contained HTML document as `text/html;profile=mcp-app` with `_meta.ui.prefersBorder: true`. Its script is the `App` from `@modelcontextprotocol/ext-apps`, bundled inline by `scripts/build-screen.mjs`, so it loads nothing from the network and needs no CSP domains.
+`show_workout` carries `_meta: { ui: { resourceUri: "ui://coach/workout.html" }, "ui/resourceUri": "ui://coach/workout.html" }`, the MCP Apps link to its screen. The server lists that resource, and `resources/read` returns one self-contained HTML document as `text/html;profile=mcp-app` with `_meta.ui: { prefersBorder: true, preferredDisplayMode: "fullscreen" }`. Its script is the `App` from `@modelcontextprotocol/ext-apps`, bundled inline by `scripts/build-screen.mjs`, so it loads nothing from the network and needs no CSP domains.
 
-`WorkoutScreen` is `{ today, date, week_start, week: WeekView | null, injuries: [{ id, title, status, areas, side }], warnings: InjuryWarning[] }`: the day picked, its whole week, active and recovering injuries, and the warnings they raise against that week's planned items. `UserCoach.getWorkoutScreen(date?)` builds it, today by default.
+`WorkoutScreen` is `{ today, date, week_start, week: WeekView | null, next: NextWorkout | null, injuries: [{ id, title, status, areas, side }], warnings: InjuryWarning[] }`: the day asked for, its whole week, the next workout, active and recovering injuries, and the warnings they raise against that week's planned items. `UserCoach.getWorkoutScreen(date?)` builds it, today by default.
+
+`NextWorkout` is `{ workout: WorkoutView, in_progress, targets: SetTarget[], guides: [{ slug, overview, cues }], warnings: InjuryWarning[] }`, from `training.nextWorkout`: the first workout on or after the date, rest days aside, that is still `planned` or under way (`done` with no `rpe`, `minutes`, `pain` or `feedback` yet). `in_progress` is true for the second. `SetTarget` is `{ item_id, done, sets, set_number, reps_min, reps_max, per_side, load_kg, duration_s, distance_m, rest_s, why }` for each item: the next set, its prescription adjusted by `targetFor` in `src/targets.ts` from the sets logged against it and the exercise's sets in its previous session, and `why` when the load moved.
 
 The screen saves through six tools with `_meta.ui.visibility: ["app"]`, which hosts keep out of the model's tool list. Their annotations are `{ readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false }`, and each returns `renderScreen` and the `WorkoutScreen` for the day the workout is on afterwards, or the `CoachError` as `isError`:
 
@@ -394,7 +413,7 @@ The screen saves through six tools with `_meta.ui.visibility: ["app"]`, which ho
 | `screen_restore_workout` | `restoreWorkoutInput`: `workout_id` | `updateWorkout` back to `planned` |
 | `screen_move_workout` | `moveWorkoutInput`: `workout_id`, `date` | `updateWorkout` to another day in its week |
 
-The page shows the week as seven days with a dot per workout, then the chosen day's workouts. Items sharing a `block` form one stage, labelled `A1`, `A2`. Each set is a plate: filled when logged, tapped twice to undo. A stepper row logs the next set from the last logged values or the prescription, and a rest countdown follows a set whose item has `rest_s`. After each change it calls `ui/update-model-context` with the day's sets, and finishing or skipping sends `ui/message` so the coach replies. It re-reads the day with `show_workout` once when it opens, so an old message shows what's saved now.
+The page has two states. Up next lists `next`'s exercises with their targets and a Start button. Start (or opening on a workout `in_progress`) shows one item at a time: its guide, the target, dots for its sets, a rest or work timer, previous and next, and End workout, which calls `screen_finish_workout` with the minutes since the start and then sends `ui/message` "I've finished <title>." so the coach runs the wrap-up. Items sharing a `block` are labelled `A1`, `A2`, and the current item alternates within them. Sets are logged in the chat: during a workout the page re-reads `show_workout` every 10 seconds and on becoming visible, moves to the current item when the logged count changes, and runs the rest clock from the new set's `logged_at`. Start asks for `pip` where the host offers it, otherwise `fullscreen` (Claude's side panel). It calls `ui/update-model-context` with the workout, item id and set after each change, re-reads once when it opens so an old message shows what's saved now, and loads its own data when no tool result arrives. The resource's `_meta.ui` adds `preferredDisplayMode: "fullscreen"`, a Claude extension that opens it in the side panel.
 
 ### execute
 
@@ -422,6 +441,15 @@ It returns, as text: the returned value as compact JSON (a string as it is, `Don
 | `logWorkout` | `logWorkoutInput` | `WorkoutView` |
 | `logSet` | `logSetInput` | `LogSetResult` |
 | `getHistory` | `historyQuery` | `History` |
+| `readPage` | `readPageInput` `{ path }`, any note | `WikiPage` |
+| `listPages` | `listPagesInput` `{ prefix? }`, default `wiki/` | `PageSummary[]`, by path |
+| `searchPages` | `searchPagesInput` `{ query }` | `RecallHit[]`, wiki pages only |
+| `writePage` | `writePageInput` `{ path, body }` | `{ path, created }` |
+| `editPage` | `editPageInput` `{ path, find, replace }` | `{ path }` |
+| `movePage` | `movePageInput` `{ from, to }` | `{ from, to, relinked }` |
+| `removePage` | `removePageInput` `{ path }` | `{ path, linked_from }`, the wiki pages that still link to it |
+| `appendLog` | `appendLogInput` `{ kind, text }` | `{ line }` |
+| `checkWiki` | `{}` | `WikiCheck` |
 
 `renderWorkoutLine`: `Thu 3 Dec · wk_x · gym · Lower body strength · planned · ~60 min` (logged ones add `· RPE 7 · pain 2/10 · "<feedback>"`). `renderWorkout`: that line, `Notes: ...`, one line per item `  A1 it_x back-squat (Back squat): <prescription>. <note>` (label is block plus index within the block, or `-` with no block), then `Logged:` and `Sets:` grouped by exercise when there are any. `renderWeek`: `Week of Mon 30 Nov 2026 (2026-11-30 to 2026-12-06)`, `Program: <title> (<id>). Goal: <goal>`, `Focus: ...`, then each `renderWorkout`.
 
@@ -459,7 +487,7 @@ Base `https://build40for40.com/day24/api`. Every route needs `Authorization: Bea
 | `POST /workouts/:id/log` | `LogWorkoutInput` without `workout_id` | `200 { workout }` | as `coach.logWorkout` |
 | `POST /workouts/:id/sets` | `LogSetInput` without `workout_id` | `201 { set, workout }` | as `coach.logSet` |
 | `GET /history` | `?exercise=&from=&to=&kind=&limit=` | `200 History` | `exercise_not_found`, `invalid_input` |
-| `GET /notes` | `?kind=user,memory,session` | `200 { notes: NoteSummary[] }`, newest first | `400 invalid_kind` |
+| `GET /notes` | `?kind=user,memory,session,wiki` | `200 { notes: NoteSummary[] }`, newest first | `400 invalid_kind` |
 | `GET /notes/<path>` | | `200 NoteView` | `404 note_not_found` |
 | `GET /versions` | `?path=` | `200 { versions: NoteVersion[] }`, newest first | `400 path_required` |
 | `POST /versions/:id/restore` | | `200 { path }` | `404 version_not_found` |
@@ -468,7 +496,7 @@ There's no REST route for planning a week: planning is the coach's job.
 
 ## 9. Modules and exact signatures
 
-All under `workers/coach/src`. Each `foo.ts` gets a colocated `foo.test.ts`. Dependencies point one way: `contract`, `time`, `ids`, `settings` ← `catalog` ← `training`, `memory` ← `reflection`, `consolidation`, `coach` ← `mcp/server`, `index`. `training` and `memory` meet only at recall: `training` writes to the index through `memory/recall-fts.ts`, and `memory/documents.ts` gathers `trainingDocuments`. Otherwise `coach.ts` passes data between them.
+All under `workers/coach/src`. Each `foo.ts` gets a colocated `foo.test.ts`. Dependencies point one way: `contract`, `time`, `ids`, `settings` ← `catalog` ← `training`, `memory` ← `reflection`, `consolidation`, `wiki-lint`, `coach` ← `mcp/server`, `index`. `training` and `memory` meet only at recall: `training` writes to the index through `memory/recall-fts.ts`, and `memory/documents.ts` gathers `trainingDocuments`. Otherwise `coach.ts` passes data between them.
 
 | Files | Task |
 | --- | --- |
@@ -478,6 +506,7 @@ All under `workers/coach/src`. Each `foo.ts` gets a colocated `foo.test.ts`. Dep
 | `memory/wikilinks.ts`, `memory/vault.ts`, `memory/profile.ts`, `memory/injuries.ts`, `memory/recall.ts`, `memory/recall-strategy.ts`, `memory/recall-words.ts`, `memory/recall-fts.ts`, `memory/documents.ts`, `memory/brief.ts`, `settings.ts` | memory (5) |
 | `mcp/server.ts`, REST `route()` in `index.ts`, RPC methods in `coach.ts` | wiring (7) |
 | `claude.ts`, `reflection.ts`, `consolidation.ts`, `alarm()` and `setNextAlarm()` in `coach.ts` | reflection (8) |
+| `memory/wiki.ts`, `wiki-lint.ts`, migration 3 | the wiki, added after the build |
 
 ### contract.ts (scaffold)
 
@@ -493,10 +522,12 @@ export const SEVERITIES = ["mild", "moderate", "severe"] as const;
 export const SIDES = ["left", "right", "both", "none"] as const;
 export const LEVELS = ["returning", "intermediate", "advanced"] as const;
 export const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
-export const NOTE_KINDS = ["user", "memory", "session"] as const;
+export const NOTE_KINDS = ["user", "memory", "session", "wiki"] as const;
+export const WIKI_LOG_KINDS = ["ingest", "query", "reorganise", "lint"] as const;
+export const MAX_PAGE_CHARS = 20_000, MAX_PATH_CHARS = 120;
 export const REFLECT_QUIET_MINUTES = 20;
 // One type per list, singular PascalCase: WorkoutKind, WorkoutStatus, ProgramStatus, InjuryStatus, Severity, Side, Level,
-// Weekday, NoteKind, Modality, MovementPattern, BodyArea, Muscle, Equipment, LoadKind, Metric, Difficulty, TennisSkill.
+// Weekday, NoteKind, WikiLogKind, Modality, MovementPattern, BodyArea, Muscle, Equipment, LoadKind, Metric, Difficulty, TennisSkill.
 
 const text = (max: number) => z.string().trim().max(max);
 export const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(isDate, "Use a real date as YYYY-MM-DD.");
@@ -566,11 +597,23 @@ export const logWorkoutInput = z.object({
   pain: int(0, 10).optional(), feedback: text(1000).optional(), as_planned: z.boolean().optional(), sets: z.array(setInput).max(80).optional(),
 });
 export const logSetInput = setInput.extend({ workout_id: id.optional() });
+export const WIKI_PATH: RegExp;   // section 5
+export const wikiPath = z.string().trim().max(MAX_PATH_CHARS).regex(WIKI_PATH, "Use a path under wiki/ ...");
+export const readPageInput = z.object({ path: z.string().trim().min(1).max(200) });
+export const listPagesInput = z.object({ prefix: z.string().trim().max(200).optional() });
+export const searchPagesInput = recallInput;
+export const writePageInput = z.object({ path: wikiPath, body: z.string().max(MAX_PAGE_CHARS) /* not blank */ });
+export const editPageInput = z.object({ path: wikiPath, find: z.string().min(1).max(MAX_PAGE_CHARS), replace: z.string().max(MAX_PAGE_CHARS) });
+export const movePageInput = z.object({ from: wikiPath, to: wikiPath });
+export const removePageInput = z.object({ path: wikiPath });
+export const appendLogInput = z.object({ kind: z.enum(WIKI_LOG_KINDS), text: text(200).min(3) });
+export const checkWikiInput = z.object({});
+export const readWikiInput = z.object({ path: z.string().trim().max(200).optional() });
 export const historyQuery = z.object({
   exercise_slug: slug.optional(), from: isoDate.optional(), to: isoDate.optional(), kind: z.enum(WORKOUT_KINDS).optional(), limit: int(1, 50).optional(),
 });
 // Input types: z.infer of each, PascalCase: PrescriptionInput, SetInput, ProfilePatch, ExerciseQuery, ExerciseInput, InjuryInput,
-// UpdateInjuryInput, WorkoutPlanInput, PlanWeekInput, UpdateWorkoutInput, LogWorkoutInput, LogSetInput, HistoryQuery.
+// UpdateInjuryInput, WorkoutPlanInput, PlanWeekInput, UpdateWorkoutInput, LogWorkoutInput, LogSetInput, HistoryQuery, EditPageInput.
 
 export interface Profile {
   name: string; goals: string[]; sports: string[]; level: Level | null; experience: string;
@@ -619,13 +662,17 @@ export interface RecallHit { source: "note" | "injury" | "program" | "week" | "w
 export interface NoteSummary { path: string; kind: NoteKind; title: string; updated_at: string }
 export interface NoteView extends NoteSummary { frontmatter: Record<string, unknown>; body: string; linked_from: string[] }
 export interface NoteVersion { id: number; path: string; operation: "created" | "modified" | "deleted"; actor: string; at: string }
+export interface PageSummary { path: string; title: string; summary: string; updated_at: string }   // summary: the first line of text after the title, ≤160
+export interface WikiPage extends PageSummary { body: string; links: string[]; linked_from: string[] }
+export interface WikiCheck { pages: number; orphans: string[]; unindexed: string[]; broken_links: { page: string; target: string }[] }
 
 export type CoachErrorCode =
   | "invalid_input" | "nothing_to_change" | "program_required" | "week_out_of_range" | "date_outside_week" | "date_in_future"
   | "unknown_exercises" | "exercise_not_found" | "injury_not_found" | "workout_not_found" | "item_not_found" | "set_not_found"
-  | "note_not_found" | "version_not_found" | "exercise_exists" | "workout_done";
+  | "note_not_found" | "version_not_found" | "exercise_exists" | "workout_done"
+  | "page_not_found" | "page_exists" | "page_protected" | "wiki_full";
 export interface CoachError { error: CoachErrorCode; message: string; slugs?: string[] }
-export const COACH_ERROR_STATUS: Record<CoachErrorCode, number>; // *_not_found 404, exercise_exists and workout_done 409, the rest 400
+export const COACH_ERROR_STATUS: Record<CoachErrorCode, number>; // *_not_found 404, exercise_exists, workout_done and page_exists 409, the rest 400
 export function coachError(error: CoachErrorCode, message: string, slugs?: string[]): CoachError;
 export function isCoachError(value: unknown): value is CoachError;
 /** A Durable Object stub typed from the class, since generated stub types recurse too deeply on JSON. */
@@ -703,7 +750,8 @@ Writes run inside the caller's transaction: `UserCoach` wraps every write method
 // memory/wikilinks.ts: Dumpling's, with linkKind returning "session" for sessions/ and "note" otherwise
 export function parseWikilinks(body: string): string[];
 export function wikilink(path: string, label?: string): string;
-export function linkKind(path: string): string;
+export function rewriteLinks(body: string, from: string, to: string): string;   // every link to from, pointed at to, heading and label kept
+export function linkKind(path: string): string;   // "session", "wiki" or "note"
 
 // memory/vault.ts: Dumpling's helpers, minus anything about items, topics and people
 export const USER_MD = "USER.md", MEMORY_MD = "MEMORY.md", LEARNED = "Learned", LESSONS = "Lessons", MAX_VERSIONS_PER_NOTE = 50;
@@ -711,6 +759,7 @@ export type Frontmatter = { [key: string]: JsonValue };   // JsonValue as Dumpli
 export function readFile(sql: SqlStorage, path: string): { kind: NoteKind; frontmatter: Frontmatter; body: string; updated_at: string } | null;
 export function writeFile(sql: SqlStorage, path: string, kind: NoteKind, frontmatter: Frontmatter, body: string, now: string, actor: string): void;   // and indexes it
 export function deleteFile(sql: SqlStorage, path: string, now: string, actor: string): void;
+export function moveFile(sql: SqlStorage, from: string, to: string, now: string, actor: string): boolean;   // versions re-keyed to to; false when from is missing or to is taken
 export function editSection(body: string, heading: string, edit: (lines: string[]) => string[]): string;
 export function sectionLines(body: string, heading: string): string[];
 export function replaceSessionLines(key: string, lines: string[]): (current: string[]) => string[];
@@ -746,13 +795,35 @@ export function injuryDocument(injury: Injury): RecallDocument;
 export function noteDocument(path: string, body: string): RecallDocument;
 export function noteDocuments(sql: SqlStorage): RecallDocument[];
 
+// memory/wiki.ts
+export const WIKI_PREFIX = "wiki/", SCHEMA_MD = "wiki/SCHEMA.md", INDEX_MD = "wiki/index.md", LOG_MD = "wiki/log.md";
+export const MAX_WIKI_PAGES = 200, MAX_LOG_ENTRIES = 300, WIKI_ACTOR = "wiki", LINT_ACTOR = "lint";
+export const SCHEMA_SEED: string, INDEX_SEED: string;
+export function seedWiki(sql: SqlStorage, now: Date): void;                       // only the pages that are missing
+export function readPage(sql: SqlStorage, path: string): WikiPage | CoachError;  // any note
+export function listPages(sql: SqlStorage, prefix?: string): PageSummary[];       // any notes under the prefix, by path
+export function wikiPages(sql: SqlStorage): { path: string; body: string; updated_at: string }[];
+export function writePage(sql: SqlStorage, path: string, body: string, now: string, actor: string): { path: string; created: boolean } | CoachError;
+export function editPage(sql: SqlStorage, input: EditPageInput, now: string, actor: string): { path: string } | CoachError;
+export function movePage(sql: SqlStorage, from: string, to: string, now: string, actor: string): { from: string; to: string; relinked: string[] } | CoachError;
+export function removePage(sql: SqlStorage, path: string, now: string, actor: string): { path: string; linked_from: string[] } | CoachError;
+export function appendLog(sql: SqlStorage, kind: WikiLogKind, text: string, now: Date, actor: string): { line: string };
+export function checkWiki(sql: SqlStorage): WikiCheck;
+export function renderCheck(check: WikiCheck): string;
+export function pageSummary(body: string): string;
+export function wikiBrief(sql: SqlStorage): string;
+export function renderPage(page: WikiPage): string;
+export function renderPageList(prefix: string, pages: PageSummary[]): string;
+
 // memory/documents.ts
 export interface RecallDocument { source: RecallHit["source"]; key: string; ref: string; text: string }
 export function allDocuments(sql: SqlStorage): RecallDocument[];
 
 // memory/recall-strategy.ts
 export interface ScoredHit extends RecallHit { score: number; at?: number }   // at: where the match starts in text
-export interface RecallStrategy { search(sql: SqlStorage, query: string, limit: number): ScoredHit[] | Promise<ScoredHit[]> }
+export interface RecallScope { prefix: string }   // only notes whose path starts with it
+export interface RecallStrategy { search(sql: SqlStorage, query: string, limit: number, scope?: RecallScope): ScoredHit[] | Promise<ScoredHit[]> }
+export function inScope(scope: RecallScope | undefined, source: RecallHit["source"], key: string): boolean;
 export function queryTerms(query: string): string[];
 
 // memory/recall-fts.ts
@@ -772,7 +843,7 @@ export function resolveRecallStrategy(sql: SqlStorage, configured?: string): str
 export function setRecallStrategy(sql: SqlStorage, name: string | null): void;
 export function rebuildRecallIndex(sql: SqlStorage): void;
 export function cut(text: string, at?: number): string;
-export function recall(sql: SqlStorage, query: string, configured?: string): Promise<RecallHit[]>;
+export function recall(sql: SqlStorage, query: string, configured?: string, scope?: RecallScope): Promise<RecallHit[]>;
 export function renderRecall(hits: RecallHit[]): string;
 
 // settings.ts
@@ -804,6 +875,9 @@ Each calls `this.init()` first, wraps writes in `transactionSync`, and returns p
 | `logWorkout(input)`, `logSet(input)`, `deleteSet(setId)` | `training`, then `await this.setNextAlarm()` |
 | `getWorkoutScreen(date?)`: `WorkoutScreen` | `getWeek`, then `warningsFor(plannedExercises(sql, weekStart), injuries)` |
 | `listNotes(kinds?)`, `getNote(path)`, `listVersions(path)`, `restoreVersion(id)` | `memory/vault` |
+| `readPage(path)`, `listPages(prefix?)`, `checkWiki()` | `memory/wiki` |
+| `searchPages(query): Promise<RecallHit[]>` | `recall(sql, query, env.RECALL_STRATEGY, { prefix: "wiki/" })` |
+| `writePage({ path, body })`, `editPage(input)`, `movePage({ from, to })`, `removePage(path)`, `appendLog({ kind, text })` | `memory/wiki`, actor `wiki` |
 | `wipe()` | `ctx.storage.deleteAll()`, `ready = false` |
 
 `mcp/server.ts` exports `McpProps { sub: string; client?: string }`, `createCoachServer(): McpServer` (name `day24-coach`, `instructions: SERVER_INSTRUCTIONS`) and `mcpHandler`. Each tool handler gets the stub with `env.USER_COACH.get(env.USER_COACH.idFromName(props.sub))`, renders the result with the module renderers above and logs `coach_tool`.
@@ -828,20 +902,23 @@ The reflection task adds `fakeReflection` (a raw `Reflection`, untidy on purpose
 ```ts
 export const CONNECTOR_NAME: string;                 // "Coach" until the team names it
 export const TOOL_NAMES: { open: "open_coach"; recall: "recall"; searchExercises: "search_exercises"; getExercise: "get_exercise";
-  getWeek: "get_week"; getHistory: "get_history"; execute: "execute" };
+  getWeek: "get_week"; getHistory: "get_history"; readWiki: "read_wiki"; execute: "execute" };
 export const API_NAMES: { saveProfile: "saveProfile"; remember: "remember"; recall: "recall"; searchExercises: "searchExercises";
   getExercise: "getExercise"; addExercise: "addExercise"; logInjury: "logInjury"; updateInjury: "updateInjury"; planWeek: "planWeek";
-  getWeek: "getWeek"; updateWorkout: "updateWorkout"; logWorkout: "logWorkout"; logSet: "logSet"; getHistory: "getHistory" };
+  getWeek: "getWeek"; updateWorkout: "updateWorkout"; logWorkout: "logWorkout"; logSet: "logSet"; getHistory: "getHistory";
+  readPage: "readPage"; listPages: "listPages"; searchPages: "searchPages"; writePage: "writePage"; editPage: "editPage";
+  movePage: "movePage"; removePage: "removePage"; appendLog: "appendLog"; checkWiki: "checkWiki" };
 export interface CoachTool {
   name: string; title: string; description: string;
   inputs: Record<string, string>;                    // one description per top-level input field, keys exactly the contract schema's
   annotations: { readOnlyHint: boolean; destructiveHint: boolean; idempotentHint: boolean; openWorldHint: boolean };
 }
 export interface CoachMethod { name: ApiName; description: string; returns: string; inputs: Record<string, string> }
-export const OPEN_COACH_TOOL: CoachTool;  // and RECALL_TOOL, SEARCH_EXERCISES_TOOL, GET_EXERCISE_TOOL, GET_WEEK_TOOL, GET_HISTORY_TOOL, EXECUTE_TOOL
-export const COACH_TOOLS: readonly CoachTool[];      // all 7, in section 7's order
-export const SAVE_PROFILE_METHOD: CoachMethod;       // and REMEMBER_, ADD_EXERCISE_, LOG_INJURY_, UPDATE_INJURY_, PLAN_WEEK_, UPDATE_WORKOUT_, LOG_WORKOUT_, LOG_SET_METHOD
-export const COACH_API: readonly CoachMethod[];      // all 14, the read methods borrowing their tool's wording
+export const OPEN_COACH_TOOL: CoachTool;  // and RECALL_TOOL, SEARCH_EXERCISES_TOOL, GET_EXERCISE_TOOL, GET_WEEK_TOOL, GET_HISTORY_TOOL, READ_WIKI_TOOL, EXECUTE_TOOL
+export const COACH_TOOLS: readonly CoachTool[];      // all 8, in section 7's order
+export const SAVE_PROFILE_METHOD: CoachMethod;       // and REMEMBER_, ADD_EXERCISE_, LOG_INJURY_, UPDATE_INJURY_, PLAN_WEEK_, UPDATE_WORKOUT_, LOG_WORKOUT_, LOG_SET_,
+                                                     // READ_PAGE_, LIST_PAGES_, SEARCH_PAGES_, WRITE_PAGE_, EDIT_PAGE_, MOVE_PAGE_, REMOVE_PAGE_, APPEND_LOG_, CHECK_WIKI_METHOD
+export const COACH_API: readonly CoachMethod[];      // all 23, the first five read methods borrowing their tool's wording
 export function executeToolDescription(types: string): string;
 export const NEVER_STORE: string;                    // Dumpling's list
 export const SERVER_INSTRUCTIONS: string;            // ChatGPT may keep only 512 characters: open_coach first, one week at a time, log what they report, never store secrets
@@ -851,7 +928,7 @@ export const SKILL_NAME: string; export const SKILL_DESCRIPTION: string; export 
 export const CUSTOM_INSTRUCTIONS: { claude: string; chatgpt: string };
 ```
 
-`src/skill.ts` writes `plugin/skills/<SKILL_NAME>/SKILL.md` as in Dumpling. Tool descriptions start from section 7 and stay short and stable; tuning goes in the guide. The guide's "Saving with execute" section teaches the `coach.*` API. A wiring test checks each tool's `inputs` keys equal its contract schema's keys.
+`src/skill.ts` writes `plugin/skills/<SKILL_NAME>/SKILL.md` as in Dumpling. Tool descriptions start from section 7 and stay short and stable; tuning goes in the guide. The guide's "Saving with execute" section teaches the `coach.*` API, and its "The wiki" section says what goes in the records and what in the wiki, and how to ingest, query, reorganise and lint. A wiring test checks each tool's `inputs` keys equal its contract schema's keys.
 
 First draft of `OPEN_COACH_GUIDE`, to be written up as headed sections:
 
@@ -906,6 +983,10 @@ Retries: retryable failures (408, 409, 429, 5xx, network) set `reflection_attemp
 
 Consolidation (Dumpling's `consolidation.ts`): after the reflections, when either learned list has lines and at least 5 workouts were reflected since `settings.consolidated_at`, or at least 1 was and either list has more than 40 lines. Save `consolidated_at` first, then one Opus call that merges duplicates and drops lines a later one corrects, keeping at most 60 per list. Facts include `remember` lines. Lines lose their tags; versions keep the history. Lines added while the call runs (a `remember`, say) are kept after the consolidated ones. A failure is logged and memory is left as it was. The daily cap counts reflections that were filed.
 
+**Wiki lint** (`wiki-lint.ts`): after consolidation, `lintWikiIfDue` runs when at least `LINT_EVERY_REFLECTIONS = 3` workouts have been reflected on since `settings.wiki_linted_at`. Like consolidation it saves `wiki_linted_at` first, so it's tried once per batch, and a failure is logged (`coach_wiki_lint_failed`) with the wiki left as it was. One Opus call through `structuredRequest` with `wikiLintSchema` `{ summary: string, moves: { from, to }[], writes: { path, body }[], removes: string[] }`, checked with `@cfworker/json-schema`. Its input, all treated as data: `renderCheck(checkWiki)`, the profile, every injury, up to 5 session notes written since the last lint (each cut at 4,000 characters), the wiki's pages in `<page path="...">` tags (schema and index first, then by path, while they fit in 120,000 characters; the rest listed by first line), and the last 20 log lines. The prompt asks it to fix what the checks found, merge duplicates, move misfiled pages, rewrite contradictions and stale claims against the records, file in what the new session notes taught with links to them, keep the index complete, follow the schema and never record secrets.
+
+`writeWikiLint` applies the answer in one transaction, as the `lint` actor, through the same guarded `movePage`, `writePage` and `removePage` (in that order, at most 6, 12 and 6). It skips, and counts, anything the guards refuse, anything over the limits, a rewrite of a page it saw only by its first line, and any page the coach created, changed or removed while the call was running. Then it appends `## [date] lint | <summary>` (or `Checked the wiki.`). The alarm only runs after a logged workout, so the lint does too. Without `ANTHROPIC_API_KEY` nothing runs, and the brief's `Needs tidying` line is how the coach finds out.
+
 `reflection.ts` exports `REFLECTION_RETRY_MINUTES`, `REFLECTIONS_PER_DAY = 12`, `REFLECTIONS_PER_ALARM = 3`, `reflectionSchema`, `Reflection`, `ReflectionError` (with a `code`), `isRetryable(e)`, `reflectionInput(sql, workout)`, `reflectionRequest(input, model)`, `reflect(client, input, model)`, `writeReflection(sql, workout: WorkoutView, reflection: Reflection, now: string): string`, `nextReflectionAt(sql, now?): number | null`, `dueReflections(sql, now): number` and `reflectDue(sql, transaction: <T>(fn: () => T) => T, client: Anthropic, model: string, now: Date): Promise<void>`. `consolidation.ts` exports `consolidateIfDue(sql, transaction, client, model, now): Promise<void>`. `claude.ts` exports `createClient(apiKey, timeoutMs)` with the bound `fetch` and `reflectionModel(env)`. `testing.ts` gains `fakeReflection` and `jsonReply(output)`.
 
 ## 12. Decisions and open questions
@@ -925,7 +1006,13 @@ Decisions made here beyond `docs/plan.md`:
 - **Injury signals from reflection stay text** in session notes and the brief, and are never turned into injuries by code.
 - **Extra REST routes**: `POST /exercises`, `POST /injuries`, `PATCH /injuries/:id`, `POST /workouts` and `POST /workouts/:id/sets`, so a phone client can log without the chat. No REST route plans a week.
 - **No seed data**: a new person starts with an empty `USER.md`, and `open_coach` asks the onboarding questions.
-- **Brief order** follows the task list, so Onboarding comes last; the guide tells the coach to check it first.
+- **Brief order** follows the task list, so Onboarding comes last; the guide tells the coach to check it first. The Wiki section sits just before it.
+- **The wiki's API is flat** (`coach.writePage`, not `coach.wiki.write`): codemode's executor exposes one level of methods per namespace through a proxy, and flat names keep the generated types and the `METHODS` pattern as they are.
+- **Reads take any note, writes only `wiki/`**, so the coach can read a session note to file from it without being able to change it.
+- **A move takes the page's history with it** rather than leaving it at the old path, so `versionsOf` shows a page's whole life and any version restores to where the page is now.
+- **The index is model-maintained**, checked by code and repaired by the lint, rather than rebuilt from page frontmatter.
+- **Lint runs on reflections, not a clock**, every 3, since the alarm only wakes for them. It also ingests the session notes they wrote, which is how reflection's lessons reach the wiki without reflection writing pages itself.
+- **One read tool, `read_wiki`**, reads a page or lists a folder. `recall` already searches wiki pages, so there's no separate search tool; `coach.searchPages` is the scoped search inside scripts.
 
 Open questions:
 

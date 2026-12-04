@@ -8,10 +8,17 @@ export interface ScoredHit extends RecallHit {
   at?: number;
 }
 
+/** Limits a search to the notes whose path starts with `prefix`, like wiki/. */
+export interface RecallScope {
+  prefix: string;
+}
+
+export const inScope = (scope: RecallScope | undefined, source: RecallHit["source"], key: string) => !scope || (source === "note" && key.startsWith(scope.prefix));
+
 /** One way of searching a person's memory. A sync strategy runs all its SQL before `recall` first awaits, so it reads one consistent state. */
 export interface RecallStrategy {
   /** The best `limit` hits, best first. `limit` can be more than recall returns, for a strategy that merges others. */
-  search(sql: SqlStorage, query: string, limit: number): ScoredHit[] | Promise<ScoredHit[]>;
+  search(sql: SqlStorage, query: string, limit: number, scope?: RecallScope): ScoredHit[] | Promise<ScoredHit[]>;
 }
 
 /** The query's distinct words of 3+ letters or digits, lowercased, at most 8. */
